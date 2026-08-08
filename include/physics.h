@@ -59,6 +59,7 @@ struct PhysicsComponent {
 };
 
 namespace physics {
+void test();
 
 struct HitResult {
         glm::vec3 point;

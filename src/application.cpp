@@ -817,6 +817,8 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
 }
 
 void Application::mainLoop() {
+    // physics::test();
+    // return;
     double time = glfwGetTime();
     glfwPollEvents();
 
@@ -869,15 +871,19 @@ void Application::mainLoop() {
     } else {
         for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
             if (model->mPhysicComponent != nullptr && model->mPhysicComponent->colliderType != ColliderType::TriList) {
+                if (model->getName() == "cube22") {
+                    std::cout << "Orientation from sync: " << glm::to_string(model->mTransform.mOrientation)
+                              << std::endl;
+                }
                 physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
 
                 if (model->instance != nullptr) {
                     auto* ins = model->instance;
                     for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
                         if (ins->mPhysicsComponents[i] != nullptr) {
-                            physics::syncPhysicsFromRender(ins->mPositions[i],
-                                                           glm::quat(glm::radians(ins->mRotation[i])),
-                                                           ins->mPhysicsComponents[i].get());
+                            // physics::syncPhysicsFromRender(ins->mPositions[i],
+                            //                                glm::quat(glm::radians(ins->mRotation[i])),
+                            //                                ins->mPhysicsComponents[i].get());
                         }
                     }
                 }
@@ -1759,7 +1765,6 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
 
         if (ImGui::BeginTabItem("Physics")) {
             if (ImGui::Checkbox("Run Physics", &runPhysics) && runPhysics == true) {
-                std::cout << " place holder !\n";
             }
 
             ImGui::NewLine();

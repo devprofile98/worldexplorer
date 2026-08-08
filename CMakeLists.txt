@@ -13,7 +13,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 set(CMAKE_CXX_EXTENSIONS OFF) #
 
 add_subdirectory(webgpu)
+
+set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(extern/assmip)
+target_compile_options(assimp PRIVATE -Wno-error)
 
 
 # set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)

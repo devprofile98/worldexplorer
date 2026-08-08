@@ -58,6 +58,12 @@ void PhysicsComponent::onContactAdded(Model* self, Model* other) {}
 void PhysicsComponent::onContactRemoved(Model* self, Model* other) {}
 
 PhysicsComponent::PhysicsComponent(JPH::BodyID id) : bodyId(id) {}
+namespace {
+glm::mat3 axisRemap(1.0f, 0.0f, 0.0f,   //
+                    0.0f, 0.0f, -1.0f,  //
+                    0.0f, 1.0f, 0.0f);  // engine (x,y,z) -> jolt (x, z, -y), det = +1
+
+}
 
 namespace physics {
 using namespace JPH;
@@ -163,13 +169,43 @@ static BodyID boxBodyID;
 JPH::Vec3 toJolt(const glm::vec3 vec) { return {vec.x, vec.z, vec.y}; }
 
 JPH::Quat toJolt(const glm::quat& rot) {
-    auto qu = glm::normalize(rot);
-    qu.z *= -1;
-    qu = glm::normalize(qu);
-    return {qu.x, qu.z, qu.y, qu.w};
+    // auto qu = glm::normalize(rot);
+    // qu.z *= -1;
+    // qu = glm::normalize(qu);
+    // return {qu.x, qu.z, qu.y, qu.w};
+    glm::quat r = glm::quat_cast(axisRemap);
+    glm::quat result = r * rot * glm::conjugate(r);
+    result = glm::normalize(result);
+    return {result.x, result.y, result.z, result.w};  //
+}
+
+glm::quat fromJolt(const JPH::Quat& jq) {
+    glm::quat r = glm::quat_cast(axisRemap);
+    glm::quat rot(jq.GetW(), jq.GetX(), jq.GetY(), jq.GetZ());  // glm is (w,x,y,z)
+    return glm::conjugate(r) * rot * r;  // inverse transform, since r is unit: conjugate(r) = inverse(r)
 }
 
 glm::vec3 toGLM(const JPH::Vec3& vec) { return {vec.GetX(), vec.GetZ(), vec.GetY()}; }
+
+void test() {
+    glm::quat original = glm::angleAxis(glm::radians(45.0f), glm::vec3(0, 0, 1));  // engine Z
+    JPH::Quat j = toJolt(original);
+    glm::quat back = fromJolt(j);
+    std::cout << glm::to_string(original) << " vs " << glm::to_string(back) << std::endl;
+
+    // Test X
+    glm::quat originalX = glm::angleAxis(glm::radians(45.0f), glm::vec3(1, 0, 0));
+    JPH::Quat jX = toJolt(originalX);
+    glm::quat backX = fromJolt(jX);
+    std::cout << "X: " << glm::to_string(originalX) << " vs " << glm::to_string(backX) << std::endl;
+
+    // Test Y
+    glm::quat originalY = glm::angleAxis(glm::radians(45.0f), glm::vec3(0, 1, 0));
+    JPH::Quat jY = toJolt(originalY);
+    glm::quat backY = fromJolt(jY);
+    std::cout << "Y: " << glm::to_string(originalY) << " vs " << glm::to_string(backY) << std::endl;
+    std::cout << "====================================================================" << std::endl;
+}
 
 HitResult ShootRay(glm::vec3 origin, glm::vec3 direction, float maxDistance) {
     RRayCast ray;
@@ -310,6 +346,11 @@ static Ref<Shape> CreateBottomOriginBoxShape(const glm::vec3& half_extents) {
 glm::vec3 syncPhysicsFromRender(Transform& render, PhysicsComponent* physic) {
     glm::vec3 com_pos = render.mPosition + render.mOrientation * physic->localOffset;
 
+    // glm::quat flipX = glm::angleAxis(glm::pi<float>(), glm::vec3(1, 0, 0));
+    // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
+    // auto rotation = (flipX * flipY) * render.mOrientation * glm::inverse(flipX * flipY);
+    // glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, -1, 0));
+    // rotation = (flipZ)*rotation * glm::inverse(flipZ);
     BodyInterface& bi = physicsSystem.GetBodyInterface();
     bi.SetPositionAndRotation(physic->bodyId, RVec3(com_pos.x, com_pos.z, com_pos.y), toJolt(render.mOrientation),
                               EActivation::Activate);
@@ -397,23 +438,24 @@ void prepareJolt() {
 
     getPhysicsSystem()->SetContactListener(new MyContactListener());
 }
+
 std::pair<glm::vec3, glm::quat> getPositionAndRotationyId(BodyID id) {
     // TRS getTRSById(BodyID id) {
     BodyInterface& bodyInterface = physicsSystem.GetBodyInterface();
     RMat44 boxTransform = bodyInterface.GetCenterOfMassTransform(id);
     RVec3 position = boxTransform.GetTranslation();
     Quat rotation = boxTransform.GetQuaternion();
-    auto y = rotation.GetY();
-    rotation.SetY(rotation.GetZ());
-    // negative sign is CRITICAL to sync the physical world with the renderer world
-    rotation.SetZ(-y);
-
-    glm::quat glm_rot;
-    glm_rot.x = rotation.GetX();
-    glm_rot.y = rotation.GetY();
-    glm_rot.z = rotation.GetZ();
-    glm_rot.w = rotation.GetW();
-    return {toGLM(position), glm_rot};
+    // auto y = rotation.GetY();
+    // rotation.SetY(rotation.GetZ());
+    // // negative sign is CRITICAL to sync the physical world with the renderer world
+    // rotation.SetZ(-y);
+    //
+    // glm::quat glm_rot;
+    // glm_rot.x = rotation.GetX();
+    // glm_rot.y = rotation.GetY();
+    // glm_rot.z = rotation.GetZ();
+    // glm_rot.w = rotation.GetW();
+    return {toGLM(position), fromJolt(rotation)};
 }
 
 void setRotation(BodyID id, const glm::quat& rot) {

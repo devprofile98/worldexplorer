@@ -766,12 +766,21 @@ void Model::update(Application* app, float dt, float physicSimulating) {
     // Apply position/Rotation changes to the meshes
     if (mPhysicComponent != nullptr && physicSimulating) {
         auto [new_pos, rotation] = physics::getPositionAndRotationyId(mPhysicComponent->bodyId);
+
         glm::vec3 com_pos = new_pos - rotation * mPhysicComponent->localOffset;
         moveTo(com_pos);
-        glm::quat flipX = glm::angleAxis(glm::pi<float>(), glm::vec3(1, 0, 0));
+        // glm::quat flipX = glm::angleAxis(glm::pi<float>(), glm::vec3(1, 0, 0));
+        // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
         glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
-        rotation = flipY * flipX * rotation * glm::inverse(flipX * flipY);
+        glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
+        rotation = (flipZ * flipY) * rotation * glm::inverse(flipZ * flipY);
+        if (getName() == "cube22") {
+            std::cout << glm::to_string(mTransform.mOrientation) << " " << glm::to_string(mTransform.mEulerRotation)
+                      << " " << glm::to_string(glm::eulerAngles(rotation)) << std::endl;
+        }
         rotate(glm::normalize(rotation));
+
+        // mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(rotation));
     }
 
     // If object is diry, then update its buffer
@@ -930,6 +939,7 @@ void Model::userInterface() {
             if (mTransform.mEulerRotation.y > 360.0) mTransform.mEulerRotation.y -= 360.0f;
             if (mTransform.mEulerRotation.z > 360.0) mTransform.mEulerRotation.z -= 360.0f;
 
+            // euler_radians.y *= -1.0f;
             mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
             // mTransform.mOrientation.z *= -1;
             mTransform.mOrientation = glm::normalize(mTransform.mOrientation);

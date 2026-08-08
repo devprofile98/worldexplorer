@@ -239,7 +239,7 @@ struct TTerrain : public IModel {
         };
 };
 
-USER_REGISTER_MODEL("terrain", TTerrain);
+// USER_REGISTER_MODEL("terrain", TTerrain);
 
 Cube::Cube(Application* app) : Model(CoordinateSystem::Z_UP) {
     BaseModel::mName = "cube22";
@@ -348,7 +348,7 @@ Model& Cube::load(std::string name, Application* app, const std::filesystem::pat
     };
     min = glm::vec3{-0.5, -0.5, -0.5};
     max = glm::vec3{0.5, 0.5, 0.5};
-    moveTo(glm::vec3{0.0, 0.0, -2.8});
+    moveTo(glm::vec3{0.0, 0.0, 2});
     rotate({0.0, 0.0, 0.0}, 0.0);
     mScene = nullptr;
 

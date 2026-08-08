@@ -381,7 +381,7 @@
         "type": "dynamic"
       },
       "rotate": [0.0, -0.0, 0.0],
-      "scale": [0.2, 0.2, 0.2],
+      "scale": [0.2, 2.0, 0.2],
       "socket": null,
       "translate": [0, 0, 1],
       "type": 0,
