@@ -771,14 +771,21 @@ void Model::update(Application* app, float dt, float physicSimulating) {
         moveTo(com_pos);
         // glm::quat flipX = glm::angleAxis(glm::pi<float>(), glm::vec3(1, 0, 0));
         // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
+        // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
+        // glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
+        // auto final_flip = flipY;
+        glm::quat flipX = glm::angleAxis(0.f, glm::vec3(1, 0, 0));
         glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
         glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
-        rotation = (flipZ * flipY) * rotation * glm::inverse(flipZ * flipY);
+        auto end_flip = flipY;
+        rotation = (end_flip)*rotation * glm::inverse(end_flip);
+        // rotation = (final_flip)*rotation * glm::inverse(final_flip);
         if (getName() == "cube22") {
             std::cout << glm::to_string(mTransform.mOrientation) << " " << glm::to_string(mTransform.mEulerRotation)
                       << " " << glm::to_string(glm::eulerAngles(rotation)) << std::endl;
         }
         rotate(glm::normalize(rotation));
+        mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(rotation));
 
         // mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(rotation));
     }
@@ -941,9 +948,8 @@ void Model::userInterface() {
 
             // euler_radians.y *= -1.0f;
             mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
-            // mTransform.mOrientation.z *= -1;
-            mTransform.mOrientation = glm::normalize(mTransform.mOrientation);
             mTransform.mRotationMatrix = glm::toMat4(mTransform.mOrientation);
+
             happend = true;
         }
 

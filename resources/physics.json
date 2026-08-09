@@ -380,7 +380,7 @@
         "method": "aabb",
         "type": "dynamic"
       },
-      "rotate": [0.0, -0.0, 0.0],
+      "rotate": [20.0, -0.0, 0.0],
       "scale": [0.2, 2.0, 0.2],
       "socket": null,
       "translate": [0, 0, 1],

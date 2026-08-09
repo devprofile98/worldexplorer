@@ -169,10 +169,6 @@ static BodyID boxBodyID;
 JPH::Vec3 toJolt(const glm::vec3 vec) { return {vec.x, vec.z, vec.y}; }
 
 JPH::Quat toJolt(const glm::quat& rot) {
-    // auto qu = glm::normalize(rot);
-    // qu.z *= -1;
-    // qu = glm::normalize(qu);
-    // return {qu.x, qu.z, qu.y, qu.w};
     glm::quat r = glm::quat_cast(axisRemap);
     glm::quat result = r * rot * glm::conjugate(r);
     result = glm::normalize(result);
@@ -315,7 +311,7 @@ BodyID createAndAddBody(const glm::vec3& shape, const glm::vec3 centerPos, const
 
     BodyCreationSettings boxSettings(
         new BoxShape(Vec3(shape.x, shape.z, shape.y), 0.01), RVec3(centerPos.x, centerPos.z, centerPos.y),
-        {rotation.x, rotation.z, rotation.y, rotation.w}, (EMotionType)motionType,
+        toJolt(rotation), (EMotionType)motionType,
         (motionType == MotionType::Static || motionType == MotionType::Kinematic) ? Layers::NON_MOVING
                                                                                   : Layers::MOVING);
     boxSettings.mAllowSleeping = true;
@@ -346,13 +342,13 @@ static Ref<Shape> CreateBottomOriginBoxShape(const glm::vec3& half_extents) {
 glm::vec3 syncPhysicsFromRender(Transform& render, PhysicsComponent* physic) {
     glm::vec3 com_pos = render.mPosition + render.mOrientation * physic->localOffset;
 
-    // glm::quat flipX = glm::angleAxis(glm::pi<float>(), glm::vec3(1, 0, 0));
-    // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
-    // auto rotation = (flipX * flipY) * render.mOrientation * glm::inverse(flipX * flipY);
-    // glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, -1, 0));
-    // rotation = (flipZ)*rotation * glm::inverse(flipZ);
+    glm::quat flipX = glm::angleAxis(0.0f, glm::vec3(1, 0, 0));
+    glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
+    glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
+    auto end_flip = flipX;
+    auto rotation = (end_flip)*render.mOrientation * glm::inverse(end_flip);
     BodyInterface& bi = physicsSystem.GetBodyInterface();
-    bi.SetPositionAndRotation(physic->bodyId, RVec3(com_pos.x, com_pos.z, com_pos.y), toJolt(render.mOrientation),
+    bi.SetPositionAndRotation(physic->bodyId, RVec3(com_pos.x, com_pos.z, com_pos.y), toJolt(rotation),
                               EActivation::Activate);
     return com_pos;
 }

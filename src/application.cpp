@@ -89,6 +89,7 @@ bool simulate_particles = false;
 bool show_physic_objects = true;
 bool show_physic_debugs = false;
 bool runPhysics = false;
+bool physicSynced = false;
 Model* selectedPhysicModel = nullptr;
 // Model* lastSelectedPhysicModel = nullptr;
 
@@ -846,6 +847,71 @@ void Application::mainLoop() {
         }
     }
 
+    if (runPhysics) {
+        if (!physicSynced) {
+            for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
+                if (model->mPhysicComponent != nullptr &&
+                    model->mPhysicComponent->colliderType != ColliderType::TriList) {
+                    model->mTransform.mEulerRotation.x *= -1.0f;
+                    model->mTransform.mEulerRotation.z *= -1.0f;
+
+                    std::cout << model->getName() << ":::: ; ::" << glm::to_string(model->mTransform.mEulerRotation);
+
+                    glm::vec3 euler_radians = glm::radians(model->mTransform.mEulerRotation);
+
+                    model->mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
+
+                    std::cout << " :::: ; ::" << glm::to_string(euler_radians)
+                              << ":::: pos ::" << glm::to_string(model->mTransform.mPosition) << std::endl;
+
+                    model->mTransform.mRotationMatrix = glm::toMat4(model->mTransform.mOrientation);
+                    physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
+
+                    // if (model->instance != nullptr) {
+                    //     auto* ins = model->instance;
+                    //     for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
+                    //         if (ins->mPhysicsComponents[i] != nullptr) {
+                    //             // physics::syncPhysicsFromRender(ins->mPositions[i],
+                    //             //                                glm::quat(glm::radians(ins->mRotation[i])),
+                    //             //                                ins->mPhysicsComponents[i].get());
+                    //         }
+                    //     }
+                    // }
+                }
+            }
+        }
+        physicSynced = true;
+        physics::JoltLoop(delta_time);
+    } else {
+        physicSynced = false;
+        for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
+            if (model->mPhysicComponent != nullptr && model->mPhysicComponent->colliderType != ColliderType::TriList) {
+                // if (model->getName() == "cube22") {
+                //     std::cout << "Orientation from sync: " << glm::to_string(model->mTransform.mOrientation)
+                //               << std::endl;
+                // }
+
+                // model->mTransform.mEulerRotation.x *= -1.0f;
+                // model->mTransform.mEulerRotation.z *= -1.0f;
+                // glm::vec3 euler_radians = glm::radians(model->mTransform.mEulerRotation);
+                // model->mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
+                // model->mTransform.mRotationMatrix = glm::toMat4(model->mTransform.mOrientation);
+                // physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
+
+                if (model->instance != nullptr) {
+                    auto* ins = model->instance;
+                    for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
+                        if (ins->mPhysicsComponents[i] != nullptr) {
+                            // physics::syncPhysicsFromRender(ins->mPositions[i],
+                            //                                glm::quat(glm::radians(ins->mRotation[i])),
+                            //                                ins->mPhysicsComponents[i].get());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     {
         // PerfTimer timer{"tick"};
         std::unordered_map<Model*, bool> calculated_transformation;
@@ -864,31 +930,6 @@ void Application::mainLoop() {
     if (mSelectedModel != nullptr) {
         auto [min, max] = mSelectedModel->getWorldSpaceAABB();
         aabbDebugLines.updateLines(generateAABBLines(min, max));
-    }
-
-    if (runPhysics) {
-        physics::JoltLoop(delta_time);
-    } else {
-        for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
-            if (model->mPhysicComponent != nullptr && model->mPhysicComponent->colliderType != ColliderType::TriList) {
-                if (model->getName() == "cube22") {
-                    std::cout << "Orientation from sync: " << glm::to_string(model->mTransform.mOrientation)
-                              << std::endl;
-                }
-                physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
-
-                if (model->instance != nullptr) {
-                    auto* ins = model->instance;
-                    for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
-                        if (ins->mPhysicsComponents[i] != nullptr) {
-                            // physics::syncPhysicsFromRender(ins->mPositions[i],
-                            //                                glm::quat(glm::radians(ins->mRotation[i])),
-                            //                                ins->mPhysicsComponents[i].get());
-                        }
-                    }
-                }
-            }
-        }
     }
 
     if (show_physic_objects) {
