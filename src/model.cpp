@@ -785,7 +785,6 @@ void Model::update(Application* app, float dt, float physicSimulating) {
                       << " " << glm::to_string(glm::eulerAngles(rotation)) << std::endl;
         }
         rotate(glm::normalize(rotation));
-        mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(rotation));
 
         // mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(rotation));
     }
@@ -1471,6 +1470,7 @@ BaseModel& BaseModel::rotate(const glm::vec3& around, float degree) {
 BaseModel& BaseModel::rotate(const glm::quat& rot) {
     mTransform.mOrientation = glm::normalize(rot);
     mTransform.mRotationMatrix = glm::toMat4(mTransform.mOrientation);
+    mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(mTransform.mOrientation));
     getGlobalTransform();
     return *this;
 }
