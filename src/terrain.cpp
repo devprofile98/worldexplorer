@@ -381,22 +381,22 @@ void Cube::update(Application* app, float dt, float physicSimulating) {
     // }
 }
 
-struct CubeLoader : public IModel {
-        CubeLoader(Application* app) {
-            mModel = new Cube{app};
-            // mModel->moveTo(glm::vec3{1}).scale(glm::vec3{1}).rotate(glm::vec3{0.0}, 0.0);
-            // std::cout << glm::to_string(mModel->mTransform.mTransformMatrix) << std::endl;
-            mModel->load("cube", app, "", nullptr);
-            mModel->uploadToGPU(app);
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
-        }
+// struct CubeLoader : public IModel {
+//         CubeLoader(Application* app) {
+//             mModel = new Cube{app};
+//             // mModel->moveTo(glm::vec3{1}).scale(glm::vec3{1}).rotate(glm::vec3{0.0}, 0.0);
+//             // std::cout << glm::to_string(mModel->mTransform.mTransformMatrix) << std::endl;
+//             mModel->load("cube", app, "", nullptr);
+//             mModel->uploadToGPU(app);
+//             mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+//         }
+//
+//         Model* getModel() { return mModel; }
+//
+//         void onLoad(Application* app, void* params) {
+//             (void)params;
+//             (void)app;
+//         };
+// };
 
-        Model* getModel() { return mModel; }
-
-        void onLoad(Application* app, void* params) {
-            (void)params;
-            (void)app;
-        };
-};
-
-USER_REGISTER_MODEL("cube22", CubeLoader);
+// USER_REGISTER_MODEL("cube22", CubeLoader);

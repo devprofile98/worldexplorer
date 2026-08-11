@@ -338,3 +338,17 @@ void LineEngine::updateLineColor(uint32_t id, const glm::vec3& color) {
     group.groupColor = color;
     group.dirty = true;
 }
+
+CubeLoader::CubeLoader(Application* app) {
+    mModel = new Cube{app};
+    mModel->load("cube", app, "", nullptr);
+    mModel->uploadToGPU(app);
+    mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+}
+
+Model* CubeLoader::getModel() { return mModel; }
+
+void CubeLoader::onLoad(Application* app, void* params) {
+    (void)params;
+    (void)app;
+};

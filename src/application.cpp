@@ -855,14 +855,9 @@ void Application::mainLoop() {
                     model->mTransform.mEulerRotation.x *= -1.0f;
                     model->mTransform.mEulerRotation.z *= -1.0f;
 
-                    std::cout << model->getName() << ":::: ; ::" << glm::to_string(model->mTransform.mEulerRotation);
-
                     glm::vec3 euler_radians = glm::radians(model->mTransform.mEulerRotation);
 
                     model->mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
-
-                    std::cout << " :::: ; ::" << glm::to_string(euler_radians)
-                              << ":::: pos ::" << glm::to_string(model->mTransform.mPosition) << std::endl;
 
                     model->mTransform.mRotationMatrix = glm::toMat4(model->mTransform.mOrientation);
                     physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
@@ -1653,6 +1648,14 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
 
         if (ImGui::BeginTabItem("socket")) {
             static BaseModel* target_socket = nullptr;
+
+            if (ImGui::Button("Create box")) {
+                ModelRegistry::instance().registerModel("cube my", [](Application* app) -> LoadModelResult {
+                    CubeLoader model = CubeLoader{app};
+                    model.onLoad(app, nullptr);
+                    return {model.getModel(), Visibility_User};
+                });
+            }
 
             for (const auto& item : mWorld->rootContainer) {
                 if (item->mSocket != nullptr) {

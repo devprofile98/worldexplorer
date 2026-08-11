@@ -25,18 +25,4 @@ class TerrainModel : public Model {
         LineGroup wireFrame;
 };
 
-class Cube : public Model {
-    public:
-        Cube(Application* app);
-        Model& uploadToGPU(Application* app) override;
-        Model& load(std::string name, Application* app, const std::filesystem::path& path,
-                    WGPUBindGroupLayout layout) override;
-
-        void update(Application* app, float dt, float physicSimulating = true) override;
-
-        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
-        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
-        LineGroup wireFrame;
-};
-
 #endif  // !WORLD_EXPLORER_CORE_RENDERERRESOURCE_H

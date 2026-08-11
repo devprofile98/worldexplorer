@@ -8,6 +8,7 @@
 #include "binding_group.h"
 #include "glm/fwd.hpp"
 #include "gpu_buffer.h"
+#include "linegroup.h"
 #include "mesh.h"
 #include "model.h"
 #include "pipeline.h"
@@ -78,6 +79,28 @@ struct LineEngine {
     private:
         Application* mApp;
         void initCirclePipeline();
+};
+
+class Cube : public Model {
+    public:
+        Cube(Application* app);
+        Model& uploadToGPU(Application* app) override;
+        Model& load(std::string name, Application* app, const std::filesystem::path& path,
+                    WGPUBindGroupLayout layout) override;
+
+        void update(Application* app, float dt, float physicSimulating = true) override;
+
+        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
+        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
+        LineGroup wireFrame;
+};
+
+struct CubeLoader : public IModel {
+        CubeLoader(Application* app);
+
+        Model* getModel();
+
+        void onLoad(Application* app, void* params);
 };
 
 #endif  // WEBGPUTEST_SHAPE_H
