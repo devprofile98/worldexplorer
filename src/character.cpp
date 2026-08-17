@@ -483,8 +483,34 @@ struct PistolBehaviour : public WeaponBehaviour {
         }
 };
 
+struct BoomBoxBehaviour : public PawnBehaviour {
+        SoundClip music;
+        SoundHandle handle;
+        bool music_playing = false;
+        BoomBoxBehaviour(std::string name) : PawnBehaviour() {
+            type = static_cast<PawnType>(2);
+            maxPickDistance = 2.5;  // all weapon should be pickable at this range
+            ModelRegistry::instance().registerBehaviour(name, this);
+        }
+        void onPick(Model* weapon, Model*) override {
+            if (!music_playing) {
+                handle = music.playSound3D(weapon->mTransform.getPosition(), 1.0, true);
+                music_playing = true;
+            } else {
+                music.stop();
+            }
+        }
+        void onTick(Model* model, float) override {
+            if (handle.isValid()) handle.setPosition(model->mTransform.getPosition());
+        }
+
+        void onLoad(Model*) override { music = {PawnBehaviour::app->getAudioEngine(), "music"}; }
+};
+BoomBoxBehaviour boomboxbehaviour{"boombox"};
+
 struct Ak47Behaviour : public WeaponBehaviour {
         Ak47Behaviour(std::string name) : WeaponBehaviour(name) {
+            type = PawnType::Weapon;
             maxPickDistance = 2.5;  // all weapon should be pickable at this range
             inactiveSocket = new BoneSocket{nullptr,
                                             "DEF-neck",
@@ -818,15 +844,13 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
         }
 
         void handleAttachedCamera(BaseModel* model, Camera* camera) override {
+            auto* app = PawnBehaviour::app;
             static LineGroup debuglinegroup =
-                PawnBehaviour::app->mLineEngine->create(generateBox(), glm::mat4{1.0}, {0.5, 0.5, 0.0})
-                    .updateVisibility(true);
-            auto [w, h] = PawnBehaviour::app->getWindowSize();
-            auto [origin, ray] = PawnBehaviour::app->getCamera().getLookingRay(w, h, {w / 2, h / 2});
-            std::vector<glm::vec4> line;
-            line.push_back({origin, 0.0});
-            line.push_back({origin + (10.0f * glm::normalize(ray)), 1.0});
-            debuglinegroup.updateLines(line);
+                app->mLineEngine->create(generateBox(), glm::mat4{1.0}, {0.5, 0.5, 0.0}).updateVisibility(true);
+            auto [w, h] = app->getWindowSize();
+            auto [origin, ray] = app->getCamera().getLookingRay(w, h, {w / 2, h / 2});
+
+            debuglinegroup.updateLines({{origin, 0.0}, {origin + (10.0f * glm::normalize(ray)), 1.0}});
             {
                 auto hit = physics::ShootRay(origin, ray, 10.0f);
                 if (hit.valid) {
@@ -835,22 +859,16 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
                         // Retrieve your entity from userdata
                         Model* entity = (Model*)lock.GetBody().GetUserData();
 
-                        // if (entity != nullptr) {
-                        // std::cout << entity->getName() << std::endl;
-                        // }
                         if (entity != nullptr && objectToGrab != entity && entity->mBehaviour != nullptr &&
                             entity->mBehaviour->maxPickDistance > 0.0) {
                             auto pawn_to_object =
                                 glm::length(entity->mTransform.getPosition() - model->mTransform.getPosition());
-                            // std::cout << pawn_to_object << std::endl;
+                            std::cout << pawn_to_object << std::endl;
                             if (pawn_to_object < entity->mBehaviour->maxPickDistance) {
                                 std::cout << entity->getName() << " Is pickable " << std::endl;
                                 objectToGrab = entity;
                             }
-                            // if (entity && entity->type == EntityType::Zombie) {
-                            //     Zombie* zombie = static_cast<Zombie*>(entity);
-                            //     zombie->TakeDamage(weaponDamage, hit.point, hit.normal);
-                            // }
+
                             debuglinegroup.updateColor({0.5, 0.5, 0.0});
                         } else {
                             objectToGrab = nullptr;
@@ -907,13 +925,18 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
 
             if (InputManager::keys[GLFW_KEY_E] && objectToGrab != nullptr) {
                 std::cout << " >> You Grabbed object " << objectToGrab->getName() << std::endl;
-                auto* wp = static_cast<WeaponBehaviour*>(objectToGrab->mBehaviour);
-                wp->onPick(objectToGrab, static_cast<Model*>(model));
-                wp->onEquip(objectToGrab, static_cast<Model*>(model));
-                weapon = objectToGrab;
-                idleAction = wp->getActionFor(ACTION::IDLE, "Idle_Loop");
-                attackAction = wp->getActionFor(ACTION::SHOOT, "Idle_Loop");
-                inventory.push_back(objectToGrab);
+                if (objectToGrab->mBehaviour->type == PawnType::Weapon) {
+                    auto* wp = static_cast<WeaponBehaviour*>(objectToGrab->mBehaviour);
+                    wp->onPick(objectToGrab, static_cast<Model*>(model));
+                    wp->onEquip(objectToGrab, static_cast<Model*>(model));
+                    weapon = objectToGrab;
+                    idleAction = wp->getActionFor(ACTION::IDLE, "Idle_Loop");
+                    attackAction = wp->getActionFor(ACTION::SHOOT, "Idle_Loop");
+                    inventory.push_back(objectToGrab);
+                } else if (objectToGrab->mBehaviour->type == PawnType::Interactable) {
+                    auto* wp = objectToGrab->mBehaviour;
+                    wp->onPick(objectToGrab, static_cast<Model*>(model));
+                }
             }
             if (InputManager::keys[GLFW_KEY_1]) {
                 if (inventory.size() > 0) {

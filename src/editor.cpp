@@ -11,6 +11,7 @@
 #include "glm/ext/vector_float3.hpp"
 #include "glm/geometric.hpp"
 #include "glm/gtx/string_cast.hpp"
+#include "imgui.h"
 #include "input_manager.h"
 #include "instance.h"
 #include "model.h"
@@ -21,12 +22,86 @@
 #include "utils.h"
 
 static glm::vec3 starting_scale;
+static glm::vec3 starting_pos;
+static glm::vec2 starting_coord;
 static bool starting_touch = false;
 
 static LineGroup boneDebugLines;
 static LineGroup boneDebugLinesGreen;
 
 std::pair<LineGroup*, LineGroup*> getbonelinegroup() { return {&boneDebugLines, &boneDebugLinesGreen}; }
+
+static bool isPopopOpen = false;
+
+void EditorIO::onMouseClick(MouseEvent event) {
+    auto click = std::get<Click>(event);
+
+    std::cout << "Click is double clic or not ? " << click.isMouseDoubleClicked << std::endl;
+    if (click.isMouseDoubleClicked) {
+        if (click.click == GLFW_MOUSE_BUTTON_RIGHT) {
+            isPopopOpen = true;
+        }
+    }
+}
+
+static bool isAddShapeOpen = false;
+void AddShapeMenu() {
+    if (isAddShapeOpen) {
+        ImGui::OpenPopup("AddShapeMenu");
+        isAddShapeOpen = false;
+    }
+
+    if (ImGui::BeginPopup("AddShapeMenu")) {
+        ImGui::Text("Shapes");
+        ImGui::Separator();
+        if (ImGui::MenuItem("Plane")) {
+        }
+        if (ImGui::MenuItem("Cube")) {
+            ModelRegistry::instance().registerModel("cube my", [](Application* app) -> LoadModelResult {
+                CubeLoader model = CubeLoader{app};
+                model.onLoad(app, nullptr);
+                return {model.getModel(), Visibility_User};
+            });
+        }
+        if (ImGui::MenuItem("Sphere")) {
+        }
+        if (ImGui::MenuItem("Stairs")) {
+        }
+        if (ImGui::MenuItem("Cylinder")) {
+            ModelRegistry::instance().registerModel("my_cylinder", [](Application* app) -> LoadModelResult {
+                CylinderLoader model = CylinderLoader{app};
+                model.onLoad(app, nullptr);
+                return {model.getModel(), Visibility_User};
+            });
+        }
+
+        ImGui::EndPopup();
+    }
+}
+
+void Editor::renderEditor() {
+    if (isPopopOpen) {
+        ImGui::OpenPopup("FloatContext");
+        isPopopOpen = false;
+    }
+
+    if (ImGui::BeginPopup("FloatContext")) {
+        ImGui::Text("Options");
+        ImGui::Separator();
+        if (ImGui::MenuItem("Shapes ->")) { /* ... */
+            isPopopOpen = false;
+            ImGui::CloseCurrentPopup();
+            isAddShapeOpen = true;
+        }
+        if (ImGui::MenuItem("Rename")) { /* ... */
+        }
+        ImGui::EndPopup();
+    }
+
+    AddShapeMenu();
+}
+
+void EditorIO::onMouseMove(MouseEvent event) {}
 
 void GizmoElement::setGizmoVisibility(bool visibility) {
     BaseModel* gizmos[] = {GizmoElement::z, GizmoElement::x, GizmoElement::y};
@@ -58,6 +133,7 @@ void GizmoElement::setGizmoModel(GizmoMode mode) {
         }
     }
 }
+
 BaseModel* GizmoElement::testSelection(Camera& camera, size_t width, size_t height,
                                        std::pair<size_t, size_t> mouseCoord) {
     auto models = {center, z, y, x};
@@ -114,6 +190,21 @@ void GizmoElement::onMouseClick(MouseEvent event) {
     }
 }
 
+glm::vec3 calculateScale(const glm::mat4 viewProj, const glm::vec3& axis, const glm::vec2& screenMoveVector,
+                         float divisionFactor) {
+    auto projected_vec = worldToClip(viewProj, axis);
+    auto drag_vec = screenMoveVector;
+    drag_vec *= glm::vec2(1, -1);
+    drag_vec = glm::normalize(drag_vec);
+    auto drag_effect = glm::dot(drag_vec, glm::vec2(projected_vec));
+    auto drag_len = glm::length(screenMoveVector) / divisionFactor;
+    glm::vec3 d{drag_effect * drag_len};
+    // d *= GizmoElement::mKeyModifier == 1 ? glm::vec3{1.0} : axis;
+    d *= axis;
+    d += glm::vec3{1.0f};
+    return d;
+}
+
 // template <typename T>
 std::optional<glm::vec3> processGizmoMove(float scalar, const glm::vec3& pos, Camera& camera, Move& move, size_t width,
                                           size_t height) {
@@ -156,19 +247,31 @@ std::optional<glm::vec3> processGizmoMove(float scalar, const glm::vec3& pos, Ca
     return std::nullopt;
 }
 
-glm::vec3 calculateScale(const glm::mat4 viewProj, const glm::vec3& axis, const glm::vec2& screenMoveVector,
-                         float divisionFactor) {
-    auto projected_vec = worldToClip(viewProj, axis);
-    auto drag_vec = screenMoveVector;
-    drag_vec *= glm::vec2(1, -1);
-    drag_vec = glm::normalize(drag_vec);
-    auto drag_effect = glm::dot(drag_vec, glm::vec2(projected_vec));
-    auto drag_len = glm::length(screenMoveVector) / divisionFactor;
-    glm::vec3 d{drag_effect * drag_len};
-    // d *= GizmoElement::mKeyModifier == 1 ? glm::vec3{1.0} : axis;
-    d *= axis;
-    d += glm::vec3{1.0f};
-    return d;
+std::optional<glm::vec3> processGizmoMove2(const glm::vec3& pos, Camera& camera, Move& move
+                                           /*, size_t width,size_t height, KeyboardKey modifier*/) {
+    glm::vec3 movement_vec{};
+    auto& start = GizmoElement::mStartingCoordinate;
+    if (starting_touch) {
+        starting_touch = false;
+        starting_pos = pos;
+        starting_coord = {move.xPos, move.yPos};
+        return movement_vec;
+    }
+    auto& cam = camera;
+    glm::mat4 view_proj = cam.getProjection() * cam.getView();
+    glm::vec2 drag_vec = glm::vec2(move.xPos, move.yPos) - start;
+
+    if (GizmoElement::mSelectedPart == GizmoElement::x) {
+        glm::vec3 factor = calculateScale(view_proj, glm::vec3{1.0, 0.0, 0.0}, drag_vec, 100.0) - 1.0f;
+        movement_vec = factor;
+    } else if (GizmoElement::mSelectedPart == GizmoElement::y) {
+        glm::vec3 factor = calculateScale(view_proj, glm::vec3{0.0, 1.0, 0.0}, drag_vec, 100.0) - 1.0f;
+        movement_vec = factor;
+    } else if (GizmoElement::mSelectedPart == GizmoElement::z) {
+        glm::vec3 factor = calculateScale(view_proj, glm::vec3{0.0, 0.0, 1.0}, drag_vec, 100.0) - 1.0f;
+        movement_vec = factor;
+    }
+    return starting_pos + movement_vec;
 }
 
 void GizmoElement::onMouseMove(MouseEvent event) {
@@ -177,7 +280,6 @@ void GizmoElement::onMouseMove(MouseEvent event) {
 
     auto [width, height] = that->getWindowSize();
     auto intersected_gizmo = GizmoElement::testSelection(that->getCamera(), width, height, {move.xPos, move.yPos});
-    static glm::vec3 first_click_pos;
 
     auto& editor_selected = that->mEditor->mSelectedObject;
 
@@ -201,7 +303,8 @@ void GizmoElement::onMouseMove(MouseEvent event) {
             if (std::holds_alternative<BaseModel*>(editor_selected)) {
                 BaseModel* selected_entity = std::get<BaseModel*>(editor_selected);
                 auto& pos = selected_entity->mTransform.getPosition();
-                auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
+                // auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
+                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
                 if (new_pos.has_value()) {
                     selected_entity->moveTo(new_pos.value());
                     auto [min, max] = selected_entity->getWorldSpaceAABB();
@@ -463,7 +566,8 @@ struct BoneModel : public IModel {
             // wgpuQueueWriteBuffer(app->getRendererResource().queue,
             //                      app->mInstanceManager->getInstancingBuffer().getBuffer(),
             //                      (InstanceManager::MAX_INSTANCE_COUNT * ins->mOffsetID) * sizeof(InstanceData),
-            //                      ins->mInstanceBuffer.data(), sizeof(InstanceData) * (ins->mInstanceBuffer.size()));
+            //                      ins->mInstanceBuffer.data(), sizeof(InstanceData) *
+            //                      (ins->mInstanceBuffer.size()));
             std::cout << "--------------------Barrier reached ----------------- for tree"
                       << mModel->instance->getInstanceCount() << '\n';
         };
@@ -701,6 +805,20 @@ void Screen::onMouseClick(MouseEvent event) {
             }
         }
     } else if (click.click == GLFW_MOUSE_BUTTON_RIGHT) {
+        // if (click.isMouseDoubleClicked) {
+        //     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Right)) {
+        //         ImGui::OpenPopup("MyContextMenu");
+        //     }
+        //
+        //     if (ImGui::BeginPopup("MyContextMenu")) {
+        //         ImGui::Text("Options");
+        //         ImGui::Separator();
+        //         if (ImGui::MenuItem("Delete")) { /* ... */
+        //         }
+        //         if (ImGui::MenuItem("Rename")) { /* ... */
+        //         }
+        //         ImGui::EndPopup();
+        //     }
         switch (click.action) {
             case GLFW_PRESS: {
                 drag_state.active = true;

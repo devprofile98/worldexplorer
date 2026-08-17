@@ -83,11 +83,11 @@ static void decompose(const aiMatrix4x4& m, glm::vec3& t, glm::quat& r, glm::vec
     s = glm::vec3(aiS.x, aiS.y, aiS.z);
 }
 
-glm::vec3 calculateInterpolatedPosition(double time, const Bone* bone, const aiNode* node) {
-    glm::vec3 t;
-    glm::quat r;
-    glm::vec3 s{};
-    decompose(node->mTransformation, t, r, s);
+glm::vec3 calculateInterpolatedPosition(double time, const Bone* bone, const glm::vec3& t) {
+    // glm::vec3 t;
+    // glm::quat r;
+    // glm::vec3 s{};
+    // decompose(node->mTransformation, t, r, s);
 
     if (!bone) {
         return t;
@@ -116,11 +116,11 @@ glm::vec3 calculateInterpolatedPosition(double time, const Bone* bone, const aiN
     return glm::mix(start, end, factor);
 }
 
-glm::vec3 calculateInterpolatedScale(double time, const Bone* bone, const aiNode* node) {
-    glm::vec3 t;
-    glm::quat r;
-    glm::vec3 s{};
-    decompose(node->mTransformation, t, r, s);
+glm::vec3 calculateInterpolatedScale(double time, const Bone* bone, const glm::vec3& s) {
+    // glm::vec3 t;
+    // glm::quat r;
+    // glm::vec3 s{};
+    // decompose(node->mTransformation, t, r, s);
 
     if (!bone) {
         return s;
@@ -147,11 +147,11 @@ glm::vec3 calculateInterpolatedScale(double time, const Bone* bone, const aiNode
     return glm::mix(start, end, factor);
 }
 
-glm::quat CalcInterpolatedRotation(double time, const Bone* bone, const aiNode* node) {
-    glm::vec3 t;
-    glm::quat r{};
-    glm::vec3 s;
-    decompose(node->mTransformation, t, r, s);
+glm::quat CalcInterpolatedRotation(double time, const Bone* bone, const glm::quat& r) {
+    // glm::vec3 t;
+    // glm::quat r{};
+    // glm::vec3 s;
+    // decompose(node->mTransformation, t, r, s);
 
     if (!bone) {
         return r;
@@ -196,38 +196,31 @@ aiMatrix4x4 GetGlobalTransform(aiNode* node) {
 extern bool runBlenTest;
 extern std::map<std::string, Action*> selectedanimation;
 
-glm::mat4 Animation::getLocalTransformAtTime(const aiNode* node, double time) {
+glm::mat4 Animation::getLocalTransformAtTime(const char* nodeName, const aiMatrix4x4& nodeTransform, double time) {
     const Bone* bone = nullptr;
 
     Action* action = getActiveAction();
     double newtime = time;
 
-    if (action->MixedActions.size() > 0 && action->MixedActions.count(node->mName.C_Str()) > 0) {
-        action = action->MixedActions[node->mName.C_Str()];
+    if (action->MixedActions.size() > 0 && action->MixedActions.count(nodeName) > 0) {
+        action = action->MixedActions[nodeName];
         if (newtime >= action->mAnimationDuration * 1000.0f) {
             newtime = std::fmod(newtime, action->mAnimationDuration * 1000.0f);
         }
     }
 
-    // if (runBlenTest && selectedanimation.count(node->mName.C_Str()) > 0) {
-    //     action = selectedanimation[node->mName.C_Str()];
-    //     if (newtime >= action->mAnimationDuration * 1000.0f) {
-    //         newtime = std::fmod(newtime, action->mAnimationDuration * 1000.0f);
-    //     }
-    // }
-    // if (action == nullptr) {
-    //     action = getActiveAction();
-    //     newtime = time;
-    // }
-
-    // auto* action = getActiveAction();
-    if (action->Bonemap.contains(node->mName.C_Str())) {
-        bone = action->Bonemap[node->mName.C_Str()];
+    if (action->Bonemap.contains(nodeName)) {
+        bone = action->Bonemap[nodeName];
     }
 
-    glm::vec3 pos = calculateInterpolatedPosition(newtime, bone, node);
-    glm::quat rotation = CalcInterpolatedRotation(newtime, bone, node);
-    glm::vec3 scale = calculateInterpolatedScale(newtime, bone, node);
+    glm::vec3 t;
+    glm::quat r{};
+    glm::vec3 s;
+    decompose(nodeTransform, t, r, s);
+
+    glm::vec3 pos = calculateInterpolatedPosition(newtime, bone, t);
+    glm::quat rotation = CalcInterpolatedRotation(newtime, bone, r);
+    glm::vec3 scale = calculateInterpolatedScale(newtime, bone, s);
 
     glm::mat4 translation_mat = glm::translate(glm::mat4(1.0f), pos);
     glm::mat4 rotation_mat = glm::mat4(rotation);
@@ -236,17 +229,18 @@ glm::mat4 Animation::getLocalTransformAtTime(const aiNode* node, double time) {
     return translation_mat * rotation_mat * scale_mat;
 }
 
-void Animation::computeGlobalTransforms(const aiNode* node, const glm::mat4& parentGlobal, double time,
+void Animation::computeGlobalTransforms(ImportNode* node, const glm::mat4& parentGlobal, double time,
                                         std::unordered_map<std::string, glm::mat4>& outGlobalMap,
                                         std::unordered_map<std::string, glm::mat4>& outLocalMap) {
-    glm::mat4 local = getLocalTransformAtTime(node, time);
+    const char* node_name = node->mName.c_str();
+    glm::mat4 local = getLocalTransformAtTime(node_name, node->mTransformation, time);
     glm::mat4 global = parentGlobal * local;
 
-    outLocalMap[node->mName.C_Str()] = local;
-    outGlobalMap[node->mName.C_Str()] = global;
+    outLocalMap[node_name] = local;
+    outGlobalMap[node_name] = global;
 
-    for (unsigned int i = 0; i < node->mNumChildren; ++i) {
-        computeGlobalTransforms(node->mChildren[i], global, time, outGlobalMap, outLocalMap);
+    for (unsigned int i = 0; i < node->numChildren(); ++i) {
+        computeGlobalTransforms(node->mChildren[i].get(), global, time, outGlobalMap, outLocalMap);
     }
 }
 
@@ -280,22 +274,6 @@ bool Animation::initAnimation(const aiScene* scene, std::string name) {
                 }
                 b->id = action->Bonemap.size();
                 action->Bonemap[channel->mNodeName.C_Str()] = b;
-                // if (scene->mNumAnimations == 1) {
-                // if (name == "tire") {
-                //     std::cout << "\tChannel with name " << channel->mNodeName.C_Str()
-                //               << " has data : trans: " << b->channel.translations.size()
-                //               << " scales:  " << b->channel.scales.size() << " rotations:  " <<
-                //               b->channel.quats.size()
-                //               << std::endl;
-                //     std::cout << " ------------------------------------------------------------\n";
-                //
-                //     for (const auto& p : b->channel.translations) {
-                //         // std::cout << p.time << " :::::::::::::: " << glm::to_string(p.value) << std::endl;
-                //     }
-                //     for (const auto& p : b->channel.quats) {
-                //         // std::cout << p.time << " ||||||||||||||| " << glm::to_string(p.value) << std::endl;
-                //     }
-                // }
             }
 
             bool is_node_based = true;
@@ -310,17 +288,12 @@ bool Animation::initAnimation(const aiScene* scene, std::string name) {
                         action->Bonemap[bone_name]->offsetMatrix = AiToGlm(bone->mOffsetMatrix);
                         action->Bonemap[bone_name]->hasSkining = true;
                         is_node_based = false;
-
-                    } else {
-                        // action->Bonemap[boneName];
-                        // std::cout << "Bone with name " << boneName << " doesnt have any data\n";
                     }
                 }
             }
 
             action->hasSkining = !is_node_based;
             actions[anim->mName.C_Str()] = action;
-            // activeAction = action;
         }
 
         return true;
@@ -328,7 +301,7 @@ bool Animation::initAnimation(const aiScene* scene, std::string name) {
     return false;
 }
 
-void Animation::update(aiNode* root) {
+void Animation::update(ImportNode* root) {
     // const aiMatrix4x4 rootTransform = root->mTransformation;
 
     // 2. Convert to glm and invert

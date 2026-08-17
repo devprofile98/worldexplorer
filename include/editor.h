@@ -51,12 +51,19 @@ struct GizmoElement : public MouseMoveListener, public MouseButtonListener {
         static void setGizmoVisibility(bool visibility);
 };
 
+struct EditorIO : public MouseMoveListener, public MouseButtonListener {
+        void onMouseMove(MouseEvent event) override;
+        void onMouseClick(MouseEvent event) override;
+};
+
 struct Editor {
         Editor(Application* app);
-        BaseModel* mSelectedElement = nullptr;
         void showBoneAt(const glm::mat4& transformation);
+        void renderEditor();
+        BaseModel* mSelectedElement = nullptr;
         static inline BaseModel* BoneIndicator = nullptr;
         GizmoElement gizmo;
+        EditorIO editorIO;
         std::variant<std::monostate, BaseModel*, physics::BoxCollider*, DebugBox*, Light*, SingleInstance>
             mSelectedObject;
 

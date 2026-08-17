@@ -15,6 +15,13 @@
 
 glm::mat4 AiToGlm(const aiMatrix4x4& aiMat);
 
+struct ImportNode {
+        std::string mName;
+        aiMatrix4x4 mTransformation;
+        std::vector<std::unique_ptr<ImportNode>> mChildren;      // owns its children
+        size_t numChildren() const { return mChildren.size(); }  // no need to store separately
+};
+
 template <typename T>
 struct Keyframe {
         float time;
@@ -55,14 +62,14 @@ struct Animation {
         size_t activeActionIdx;
         Action* activeAction = nullptr;
 
-        glm::mat4 getLocalTransformAtTime(const aiNode* node, double time);
+        glm::mat4 getLocalTransformAtTime(const char* nodeName, const aiMatrix4x4& nodeTransform, double time);
 
-        void computeGlobalTransforms(const aiNode* node, const glm::mat4& parentGlobal, double time,
+        void computeGlobalTransforms(ImportNode* node, const glm::mat4& parentGlobal, double time,
                                      std::unordered_map<std::string, glm::mat4>& outGlobalMap,
                                      std::unordered_map<std::string, glm::mat4>& outLocalMap);
 
         bool initAnimation(const aiScene* scene, std::string name);
-        void update(aiNode* root);
+        void update(ImportNode* root);
         Action* getActiveAction();
         Action* getAction(const std::string& actionName);
         void playAction(const std::string& name, bool loop = false);

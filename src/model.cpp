@@ -206,7 +206,7 @@ void Model::updateAnimation(float dt) {
                 action->mAnimationSecond = duration_ms;
             }
         }
-        anim->update(mScene->mRootNode);
+        anim->update(mScene);
 
     } else {
         return;
@@ -468,6 +468,18 @@ void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, un
     mMeshNumber++;
 }
 
+std::unique_ptr<ImportNode> computeImportNodes(const aiNode* node) {
+    auto imp = std::make_unique<ImportNode>();
+    imp->mName = node->mName.C_Str();
+    imp->mTransformation = node->mTransformation;
+
+    imp->mChildren.reserve(node->mNumChildren);
+    for (unsigned int i = 0; i < node->mNumChildren; ++i) {
+        imp->mChildren.push_back(computeImportNodes(node->mChildren[i]));
+    }
+    return imp;
+}
+
 Model& Model::load(std::string name, Application* app, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
     // load model from disk
     (void)layout;
@@ -479,28 +491,25 @@ Model& Model::load(std::string name, Application* app, const std::filesystem::pa
     std::string warn;
     std::string err;
 
+    Assimp::Importer importer{};
     const aiScene* const scene =
-        mImport.ReadFile(path.string().c_str(), aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
-                                                    aiProcess_JoinIdenticalVertices);
+        importer.ReadFile(path.string().c_str(), aiProcess_Triangulate | aiProcess_FlipUVs |
+                                                     aiProcess_CalcTangentSpace | aiProcess_JoinIdenticalVertices);
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
         std::cout << std::format("Assimp - Error while loading model {} : {}\n", (const char*)path.c_str(),
-                                 mImport.GetErrorString());
+                                 importer.GetErrorString());
     } else {
         std::cout << std::format("Assimp - Succesfully loaded model {}\n", (const char*)path.c_str());
     }
-    mScene = scene;
-
-    mTransform.mObjectInfo.isAnimated = anim->initAnimation(mScene, getName());
+    mTransform.mObjectInfo.isAnimated = anim->initAnimation(scene, getName());
     updateAnimation(0);
 
     mRootNode = Node::buildNodeTree(scene->mRootNode, nullptr, mNodeNameMap);
 
-    if (mRootNode != nullptr) {
-        // std::cout << "$$$$$$$$$$$$$$$$$$$$$$$$ Node hirarchy created for" << getName() << " Succesfuly\n";
-        // std::cout << glm::to_string(AiToGlm(mScene->mRootNode->mTransformation)) << "\n";
-    }
-
     processNode(app, scene->mRootNode, scene, glm::mat4{1.0});
+
+    mHasAnimation = scene->HasAnimations();
+    mScene = computeImportNodes(scene->mRootNode).release();
 
     mGlobalMeshTransformationData.reserve(mFlattenMeshes.size());
     mGlobalMeshTransformationData.resize(mFlattenMeshes.size());
@@ -757,8 +766,7 @@ void Model::update(Application* app, float dt, float physicSimulating) {
 
     updateAnimation(dt);
 
-    if (mScene != nullptr && mScene->HasAnimations() && anim->getActiveAction() &&
-        anim->getActiveAction()->hasSkining) {
+    if (mHasAnimation && anim->getActiveAction() && anim->getActiveAction()->hasSkining) {
         mSkiningTransformationBuffer.queueWrite(0, anim->mFinalTransformations.data(),
                                                 anim->mFinalTransformations.size() * sizeof(glm::mat4));
     }
@@ -769,24 +777,11 @@ void Model::update(Application* app, float dt, float physicSimulating) {
 
         glm::vec3 com_pos = new_pos - rotation * mPhysicComponent->localOffset;
         moveTo(com_pos);
-        // glm::quat flipX = glm::angleAxis(glm::pi<float>(), glm::vec3(1, 0, 0));
-        // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
-        // glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
-        // glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
-        // auto final_flip = flipY;
-        glm::quat flipX = glm::angleAxis(0.f, glm::vec3(1, 0, 0));
+
         glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
-        glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
         auto end_flip = flipY;
         rotation = (end_flip)*rotation * glm::inverse(end_flip);
-        // rotation = (final_flip)*rotation * glm::inverse(final_flip);
-        if (getName() == "cube22") {
-            std::cout << glm::to_string(mTransform.mOrientation) << " " << glm::to_string(mTransform.mEulerRotation)
-                      << " " << glm::to_string(glm::eulerAngles(rotation)) << std::endl;
-        }
         rotate(glm::normalize(rotation));
-
-        // mTransform.mEulerRotation = glm::degrees(glm::eulerAngles(rotation));
     }
 
     // If object is diry, then update its buffer
@@ -1420,17 +1415,23 @@ void Model::userInterface() {
             if (ImGui::Button("Generate Dynamic AABB box")) {
                 auto [min, max] = getPhysicsAABB();
 
-                mPhysicComponent = new PhysicsComponent{
-                    physics::createAndAddBody((max - min) * 0.5f, (min + max) * 0.5f, mTransform.getOrientation(),
-                                              MotionType::Dynamic, 0.5, 0.0f, 0.0f, 1.f, false, this)};
+                auto center = (min + max) * 0.5f;
+                auto physic_offset = center - mTransform.getPosition();  // glm::vec3{0.0f};
+                std::cout << "The Physic offset is " << glm::to_string(physic_offset) << std::endl;
+                auto half_extent = (max - min) * 0.5f;
+                mPhysicComponent = physics::CreatePhysicsBox(physic_offset, half_extent, mTransform.getPosition(),
+                                                             MotionType::Dynamic, this);
             }
 
             if (ImGui::Button("Generate Static AABB box")) {
                 auto [min, max] = getPhysicsAABB();
 
-                mPhysicComponent = new PhysicsComponent{
-                    physics::createAndAddBody((max - min) * 0.5f, (min + max) * 0.5f, mTransform.getOrientation(),
-                                              MotionType::Static, 0.5, 0.0f, 0.0f, 1.f, false, this)};
+                auto center = (min + max) * 0.5f;
+                auto physic_offset = center - mTransform.getPosition();  // glm::vec3{0.0f};
+                std::cout << "The Physic offset is " << glm::to_string(physic_offset) << std::endl;
+                auto half_extent = (max - min) * 0.5f;
+                mPhysicComponent = physics::CreatePhysicsBox(physic_offset, half_extent, mTransform.getPosition(),
+                                                             MotionType::Static, this);
             }
         } else {
             ImGui::Text("Has physics type: %d", mPhysicComponent->colliderType);

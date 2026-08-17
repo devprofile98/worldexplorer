@@ -69,7 +69,7 @@ struct HitResult {
         bool valid;
 };
 
-glm::vec3 syncPhysicsFromRender(Transform& render, PhysicsComponent* physic);
+glm::vec3 syncPhysicsFromRender(std::string name, Transform& render, PhysicsComponent* physic);
 glm::vec3 syncPhysicsFromRender(const glm::vec3& position, const glm::quat& orientation, PhysicsComponent* physic);
 
 PhysicsComponent* CreatePhysicsBox(const glm::vec3& localoffset, const glm::vec3& model_half_extents,

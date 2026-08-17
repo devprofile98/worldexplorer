@@ -326,10 +326,10 @@ BodyID createAndAddBody(const glm::vec3& shape, const glm::vec3 centerPos, const
     return bi.CreateAndAddBody(boxSettings, EActivation::Activate);
 }
 
-static Ref<Shape> CreateBottomOriginBoxShape(const glm::vec3& half_extents) {
+static Ref<Shape> CreateBottomOriginBoxShape(const glm::vec3& half_extents, const glm::vec3& offset) {
     // BoxShape is centered on its own local origin.
     // If the model origin is at the bottom, shift the collision shape upward by half height.
-    Vec3 shape_offset(0.0f, 0.0, 0.0f);
+    Vec3 shape_offset = toJolt(offset);
 
     BoxShapeSettings box_settings(toJolt(half_extents));
     box_settings.SetDensity(100);
@@ -339,16 +339,11 @@ static Ref<Shape> CreateBottomOriginBoxShape(const glm::vec3& half_extents) {
     return offset_shape_settings.Create().Get();
 }
 
-glm::vec3 syncPhysicsFromRender(Transform& render, PhysicsComponent* physic) {
+glm::vec3 syncPhysicsFromRender(std::string name, Transform& render, PhysicsComponent* physic) {
     glm::vec3 com_pos = render.mPosition + render.mOrientation * physic->localOffset;
 
-    glm::quat flipX = glm::angleAxis(0.0f, glm::vec3(1, 0, 0));
-    glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
-    glm::quat flipZ = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 0, 1));
-    auto end_flip = flipX;
-    auto rotation = (end_flip)*render.mOrientation * glm::inverse(end_flip);
     BodyInterface& bi = physicsSystem.GetBodyInterface();
-    bi.SetPositionAndRotation(physic->bodyId, RVec3(com_pos.x, com_pos.z, com_pos.y), toJolt(rotation),
+    bi.SetPositionAndRotation(physic->bodyId, RVec3(com_pos.x, com_pos.z, com_pos.y), toJolt(render.mOrientation),
                               EActivation::Activate);
     return com_pos;
 }
@@ -364,12 +359,9 @@ glm::vec3 syncPhysicsFromRender(const glm::vec3& position, const glm::quat& orie
 
 PhysicsComponent* CreatePhysicsBox(const glm::vec3& localoffset, const glm::vec3& model_half_extents,
                                    glm::vec3& world_bottom_position, MotionType motionType, void* userData) {
-    // auto local_pivot_offset = localoffset;glm::vec3{0.0f, 0.0, model_half_extents.z};
     auto local_pivot_offset = localoffset;
-    // auto local_pivot_offset = model_half_extents - world_bottom_position;  // glm::vec3{0.0f, model_half_extents.y,
-    // 0.0};
 
-    Ref<Shape> shape = CreateBottomOriginBoxShape(model_half_extents);
+    Ref<Shape> shape = CreateBottomOriginBoxShape(model_half_extents, local_pivot_offset);
 
     // Put the body's COM at the correct world position.
     Vec3 body_com_pos = toJolt(world_bottom_position + local_pivot_offset);

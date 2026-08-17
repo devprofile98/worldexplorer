@@ -763,6 +763,8 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
     auto& input_manager = InputManager::instance();
     input_manager.mMouseMoveListeners.push_back(&mEditor->gizmo);
     input_manager.mMouseButtonListeners.push_back(&mEditor->gizmo);
+    input_manager.mMouseMoveListeners.push_back(&mEditor->editorIO);
+    input_manager.mMouseButtonListeners.push_back(&mEditor->editorIO);
 
     Screen::instance().initialize(this);
 
@@ -860,7 +862,7 @@ void Application::mainLoop() {
                     model->mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
 
                     model->mTransform.mRotationMatrix = glm::toMat4(model->mTransform.mOrientation);
-                    physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
+                    physics::syncPhysicsFromRender(model->getName(), model->mTransform, model->mPhysicComponent);
 
                     // if (model->instance != nullptr) {
                     //     auto* ins = model->instance;
@@ -1175,7 +1177,6 @@ void Application::mainLoop() {
     mLineEngine->executePass();
     // ---------------------------------------------------------------------
     if (!mEditor->mEditorActive && actor != nullptr && actor->mInputHandler != nullptr) {
-        // actor->mInputHandler->handleAttachedCamera(actor, &mCamera);
         actor->mBehaviour->onTick(static_cast<Model*>(actor), delta_time);
     }
 
@@ -1531,6 +1532,9 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
         // io.ClearInputKeys();
         ImGui::EndFrame();
         return;
+    }
+    if (mEditor->mEditorActive) {
+        mEditor->renderEditor();
     }
 
     if (ImGui::BeginTabBar("ObjectTabs")) {

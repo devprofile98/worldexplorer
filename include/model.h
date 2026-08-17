@@ -35,6 +35,7 @@ class BaseModel;
 class Instance;
 class Pipeline;
 struct Animation;
+struct ImportNode;
 class PawnBehaviour;
 struct BoneSocket;
 struct PhysicsComponent;
@@ -247,8 +248,9 @@ class Model : public BaseModel {
         Buffer mSkiningTransformationBuffer;
         Buffer mGlobalMeshTransformationBuffer;
 
-        const aiScene* mScene;
-        Assimp::Importer mImport;
+        // const aiScene* mScene;
+        ImportNode* mScene;
+        bool mHasAnimation = false;
 
         std::vector<glm::vec3> mBonePosition;
         std::vector<glm::mat4> mGlobalMeshTransformationData;

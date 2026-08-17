@@ -15,6 +15,7 @@
 #include "glm/ext/quaternion_geometric.hpp"
 #include "glm/fwd.hpp"
 #include "glm/geometric.hpp"
+#include "glm/gtx/norm.hpp"
 #include "glm/gtx/string_cast.hpp"
 #include "glm/trigonometric.hpp"
 #include "instance.h"
@@ -676,6 +677,12 @@ glm::vec4 toClipSpace(size_t width, size_t height, const std::pair<size_t, size_
     return glm::vec4{xndc, yndc, 0.0, 1.0};
 }
 
+glm::vec2 toClipSpace(size_t width, size_t height, const glm::vec3& mouseCoord) {
+    double xndc = 2.0 * mouseCoord.x / (float)width - 1.0;
+    double yndc = 1.0 - (2.0 * mouseCoord.y) / (float)height;
+    return glm::vec2{xndc, yndc};
+}
+
 float rayDotVector(Camera& camera, size_t width, size_t height, const std::pair<size_t, size_t>& mouseCoord,
                    const glm::vec3& vec) {
     const glm::vec4 clip_coords = toClipSpace(width, height, mouseCoord);
@@ -693,9 +700,9 @@ bool isInside(const glm::vec3& pos, const glm::vec3& min, const glm::vec3& max) 
     return in_x && in_y && in_z;
 }
 
-glm::vec3 worldToClip(const glm::mat4& projection, const glm::vec3& vector) {
-    auto res = projection * glm::vec4(vector, 0.0);
-    return glm::normalize(glm::vec3(std::move(res)));
+glm::vec3 worldToClip(const glm::mat4& viewproj, const glm::vec3& vector) {
+    auto clipspace = viewproj * glm::vec4(vector, 0.0);
+    return glm::normalize(glm::vec3(std::move(clipspace)));
 }
 
 IntersectionRes testIntersection(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
@@ -731,7 +738,11 @@ IntersectionRes testIntersection(Camera& camera, size_t width, size_t height, st
             }
         }
         if (does_intersect && !is_inside && obj->getVisible()) {
-            hits.emplace_back(obj, obj->mTransform.mPosition);
+            auto bb = glm::vec2{(float)mouseCoord.first, (float)mouseCoord.second};
+            auto clipped = worldToClip(camera.getProjection(), obj->mTransform.getPosition());
+            float a_dist = glm::distance(bb, glm::vec2{clipped});
+            std::cout << "ray hit with " << obj->getName() << " in " << glm::to_string(clipped) << std::endl;
+            hits.emplace_back(obj, obj->mTransform.getPosition());
         }
     }
 
@@ -760,9 +771,18 @@ IntersectionRes testIntersection(Camera& camera, size_t width, size_t height, st
 
     std::cout << "ray Hit " << hits.size() << " Objects \n";
 
-    std::sort(hits.begin(), hits.end(), [ray_origin](HitResult& a, HitResult& b) {
-        auto a_dist = std::abs(glm::distance(a.second, ray_origin));
-        auto b_dist = std::abs(glm::distance(b.second, ray_origin));
+    // std::sort(hits.begin(), hits.end(), [ray_origin](HitResult& a, HitResult& b) {
+    //     auto a_dist = std::abs(glm::distance(a.second, ray_origin));
+    //     auto b_dist = std::abs(glm::distance(b.second, ray_origin));
+    //     return a_dist < b_dist;
+    // });
+
+    std::sort(hits.begin(), hits.end(), [&width, &height, &mouseCoord](HitResult& a, HitResult& b) {
+        auto bb = glm::vec2{(float)mouseCoord.first, (float)mouseCoord.second};
+        float a_dist = glm::distance(bb, toClipSpace(width, height, a.second));
+        float b_dist = glm::distance(bb, toClipSpace(width, height, b.second));
+        std::cout << a_dist << " " << b_dist << "\n";
+
         return a_dist < b_dist;
     });
 

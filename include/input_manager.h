@@ -21,6 +21,7 @@ struct Click {
         int click;
         int action;
         int mods;
+        bool isMouseDoubleClicked;
 };
 
 struct Scroll {

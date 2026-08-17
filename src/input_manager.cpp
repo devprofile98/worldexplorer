@@ -1,6 +1,7 @@
 #include "input_manager.h"
 
 #include "GLFW/glfw3.h"
+#include "imgui.h"
 #include "utils.h"
 
 InputManager::InputManager() {}
@@ -27,7 +28,7 @@ void InputManager::handleButton(GLFWwindow* window, int click, int action, int m
     io.AddMouseButtonEvent(click, action == GLFW_PRESS);
 
     if (!io.WantCaptureMouse) {
-        MouseEvent event = Click{window, xpos, ypos, click, action, mods};
+        MouseEvent event = Click{window, xpos, ypos, click, action, mods, ImGui::IsMouseDoubleClicked(click)};
 
         for (auto* listener : instance().mMouseButtonListeners) {
             listener->onMouseClick(event);

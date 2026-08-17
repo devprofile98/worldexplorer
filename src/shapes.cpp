@@ -339,6 +339,267 @@ void LineEngine::updateLineColor(uint32_t id, const glm::vec3& color) {
     group.dirty = true;
 }
 
+/// Cube impl ---------------------------------------------
+/// ------------------------------------------------------
+
+Cube::Cube(Application* app) : Model(CoordinateSystem::Z_UP) {
+    BaseModel::mName = "cube22";
+    BaseModel::setType(ModelTypes::CODE);
+    mApp = app;
+}
+
+Model& Cube::uploadToGPU(Application* app) {
+    for (auto& [_mat_id, mesh] : mFlattenMeshes) {
+        mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
+            .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
+            .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
+            .setMappedAtCraetion()
+            .create(&mApp->getRendererResource());
+        mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
+
+        mesh.mIndexBuffer.setLabel("index buffer for object info")
+            .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
+            .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
+            .setMappedAtCraetion()
+            .create(&mApp->getRendererResource());
+        mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
+    }
+
+    mRootNode = new Node{"terrain", glm::mat4{1.0}, nullptr, {}, {0}};
+    return *this;
+};
+
+void Cube::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(app, encoder, node);
+
+    for (auto* child : node->mChildrens) {
+        drawGraph(app, encoder, child);
+    }
+}
+
+void Cube::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) { Cube::drawGraph(app, encoder, mRootNode); }
+
+Model& Cube::load(std::string name, Application* app, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
+    Drawable::configure(app);
+
+    mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
+        .setSize(sizeof(glm::mat4))
+        .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
+        .create(&app->getRendererResource());
+
+    mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
+    auto& databuffer = mGlobalMeshTransformationData;
+    mGlobalMeshTransformationBuffer.queueWrite(0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
+
+    auto& mesh = mFlattenMeshes[0];
+
+    // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
+    mesh.mVertexData = {
+        // Front face (z = +0.5), normal = (0, 0, 1)
+        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{0.5f, -0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{-0.5f, 0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Back face (z = -0.5), normal = (0, 0, -1)
+        {{0.5f, -0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{-0.5f, 0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Left face (x = -0.5), normal = (-1, 0, 0)
+        {{-0.5f, -0.5f, -0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{-0.5f, 0.5f, 0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Right face (x = +0.5), normal = (1, 0, 0)
+        {{0.5f, -0.5f, 0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{0.5f, 0.5f, -0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Top face (y = +0.5), normal = (0, 1, 0)
+        {{-0.5f, 0.5f, 0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 0.0f}},
+        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 0.0f}},
+        {{0.5f, 0.5f, -0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 1.0f}},
+        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 1.0f}},
+
+        // Bottom face (y = -0.5), normal = (0, -1, 0)
+        {{-0.5f, -0.5f, -0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0.0f, 0.0f}},
+        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {1.0f, 0.0f}},
+        {{0.5f, -0.5f, 0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {1.0f, 1.0f}},
+        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0.0f, 1.0f}},
+    };
+
+    // 2 triangles per face, 6 faces = 36 indices
+    mesh.mIndexData = {
+        0,  1,  2,  0,  2,  3,   // Front
+        4,  5,  6,  4,  6,  7,   // Back
+        8,  9,  10, 8,  10, 11,  // Left
+        12, 13, 14, 12, 14, 15,  // Right
+        16, 17, 18, 16, 18, 19,  // Top
+        20, 21, 22, 20, 22, 23,  // Bottom
+    };
+    min = glm::vec3{-0.5, -0.5, -0.5};
+    max = glm::vec3{0.5, 0.5, 0.5};
+    moveTo(glm::vec3{0.0, 0.0, 2});
+    rotate({0.0, 0.0, 0.0}, 0.0);
+    mScene = nullptr;
+
+#ifdef WIREFRAME_ENABLED
+    auto mesh_wireframe_lines = generateFromMesh(mesh.mIndexData, mesh.mVertexData);
+    wireFrame = app->mLineEngine->create(mesh_wireframe_lines, mTransform.mTransformMatrix, glm::vec3{1.0, 0.0, 0.0});
+#endif
+
+    return *this;
+}
+
+void Cube::update(Application* app, float dt, float physicSimulating) {
+#ifdef WIREFRAME_ENABLED
+    wireFrame.updateTransformation(mTransform.mTransformMatrix);
+#endif
+    Model::update(app, dt, physicSimulating);
+    // if (mTransform.mDirty) {
+    //     Drawable::getUniformBuffer().queueWrite(0, &mTransform.mObjectInfo, sizeof(ObjectInfo));
+    //     for (auto& [id, mesh] : mFlattenMeshes) {
+    //         mesh.mMaterialBuffer.queueWrite(0, &mesh.mMaterial, sizeof(ShaderMaterial));
+    //     }
+    //     mTransform.mDirty = false;
+    // }
+}
+
+// Cylinder Impl
+Cylinder::Cylinder(Application* app) : Model(CoordinateSystem::Z_UP) {
+    BaseModel::mName = "cylinder";
+    BaseModel::setType(ModelTypes::CODE);
+    mApp = app;
+}
+
+Model& Cylinder::uploadToGPU(Application* app) {
+    for (auto& [_mat_id, mesh] : mFlattenMeshes) {
+        mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
+            .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
+            .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
+            .setMappedAtCraetion()
+            .create(&mApp->getRendererResource());
+        mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
+
+        mesh.mIndexBuffer.setLabel("index buffer for object info")
+            .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
+            .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
+            .setMappedAtCraetion()
+            .create(&mApp->getRendererResource());
+        mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
+    }
+
+    mRootNode = new Node{"terrain", glm::mat4{1.0}, nullptr, {}, {0}};
+    return *this;
+};
+
+void Cylinder::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(app, encoder, node);
+
+    for (auto* child : node->mChildrens) {
+        drawGraph(app, encoder, child);
+    }
+}
+
+void Cylinder::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) {
+    Cylinder::drawGraph(app, encoder, mRootNode);
+}
+
+Model& Cylinder::load(std::string name, Application* app, const std::filesystem::path& path,
+                      WGPUBindGroupLayout layout) {
+    Drawable::configure(app);
+
+    mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
+        .setSize(sizeof(glm::mat4))
+        .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
+        .create(&app->getRendererResource());
+
+    mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
+    auto& databuffer = mGlobalMeshTransformationData;
+    mGlobalMeshTransformationBuffer.queueWrite(0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
+
+    auto& mesh = mFlattenMeshes[0];
+
+    // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
+    mesh.mVertexData = {
+        // Front face (z = +0.5), normal = (0, 0, 1)
+        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{0.5f, -0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{-0.5f, 0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Back face (z = -0.5), normal = (0, 0, -1)
+        {{0.5f, -0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{-0.5f, 0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Left face (x = -0.5), normal = (-1, 0, 0)
+        {{-0.5f, -0.5f, -0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{-0.5f, 0.5f, 0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Right face (x = +0.5), normal = (1, 0, 0)
+        {{0.5f, -0.5f, 0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {0.0f, 0.0f}},
+        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {1.0f, 0.0f}},
+        {{0.5f, 0.5f, -0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {1.0f, 1.0f}},
+        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {0.0f, 1.0f}},
+
+        // Top face (y = +0.5), normal = (0, 1, 0)
+        {{-0.5f, 0.5f, 0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 0.0f}},
+        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 0.0f}},
+        {{0.5f, 0.5f, -0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 1.0f}},
+        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 1.0f}},
+
+        // Bottom face (y = -0.5), normal = (0, -1, 0)
+        {{-0.5f, -0.5f, -0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0.0f, 0.0f}},
+        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {1.0f, 0.0f}},
+        {{0.5f, -0.5f, 0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {1.0f, 1.0f}},
+        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0.0f, 1.0f}},
+    };
+
+    // 2 triangles per face, 6 faces = 36 indices
+    mesh.mIndexData = {
+        0,  1,  2,  0,  2,  3,   // Front
+        4,  5,  6,  4,  6,  7,   // Back
+        8,  9,  10, 8,  10, 11,  // Left
+        12, 13, 14, 12, 14, 15,  // Right
+        16, 17, 18, 16, 18, 19,  // Top
+        20, 21, 22, 20, 22, 23,  // Bottom
+    };
+    min = glm::vec3{-0.5, -0.5, -0.5};
+    max = glm::vec3{0.5, 0.5, 0.5};
+    moveTo(glm::vec3{0.0, 0.0, 2});
+    rotate({0.0, 0.0, 0.0}, 0.0);
+    mScene = nullptr;
+
+#ifdef WIREFRAME_ENABLED
+    auto mesh_wireframe_lines = generateFromMesh(mesh.mIndexData, mesh.mVertexData);
+    wireFrame = app->mLineEngine->create(mesh_wireframe_lines, mTransform.mTransformMatrix, glm::vec3{1.0, 0.0, 0.0});
+#endif
+
+    return *this;
+}
+
+void Cylinder::update(Application* app, float dt, float physicSimulating) {
+#ifdef WIREFRAME_ENABLED
+    wireFrame.updateTransformation(mTransform.mTransformMatrix);
+#endif
+    Model::update(app, dt, physicSimulating);
+    // if (mTransform.mDirty) {
+    //     Drawable::getUniformBuffer().queueWrite(0, &mTransform.mObjectInfo, sizeof(ObjectInfo));
+    //     for (auto& [id, mesh] : mFlattenMeshes) {
+    //         mesh.mMaterialBuffer.queueWrite(0, &mesh.mMaterial, sizeof(ShaderMaterial));
+    //     }
+    //     mTransform.mDirty = false;
+    // }
+}
+
 CubeLoader::CubeLoader(Application* app) {
     mModel = new Cube{app};
     mModel->load("cube", app, "", nullptr);
@@ -349,6 +610,20 @@ CubeLoader::CubeLoader(Application* app) {
 Model* CubeLoader::getModel() { return mModel; }
 
 void CubeLoader::onLoad(Application* app, void* params) {
+    (void)params;
+    (void)app;
+};
+
+CylinderLoader::CylinderLoader(Application* app) {
+    mModel = new Cylinder{app};
+    mModel->load("cylinder", app, "", nullptr);
+    mModel->uploadToGPU(app);
+    mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+}
+
+Model* CylinderLoader::getModel() { return mModel; }
+
+void CylinderLoader::onLoad(Application* app, void* params) {
     (void)params;
     (void)app;
 };

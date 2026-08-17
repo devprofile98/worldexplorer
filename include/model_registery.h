@@ -36,6 +36,13 @@ class InputHandler {
         Application* app;
 };
 
+enum class PawnType : uint16_t {
+    Undefind = 0,
+    Weapon = 1,
+    Interactable = 2,
+
+};
+
 class PawnBehaviour {
     public:
         virtual void onLoad(Model* model);
@@ -51,6 +58,7 @@ class PawnBehaviour {
         // the maximum distance that the user should be able to pick, negative for not pickable
         float maxPickDistance = -1.0;
         Model* model = nullptr;
+        PawnType type = PawnType::Undefind;
 };
 
 enum ModelVisibility { Visibility_Editor = 0, Visibility_User = 1, Visibility_Other = 100 };
