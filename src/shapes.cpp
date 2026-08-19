@@ -524,54 +524,76 @@ Model& Cylinder::load(std::string name, Application* app, const std::filesystem:
 
     auto& mesh = mFlattenMeshes[0];
 
+    // glm::vec3 position;
+    // glm::vec3 normal;
+    // glm::vec3 color;
+    // glm::vec3 tangent;
+    // glm::vec3 biTangent;
+    // glm::vec2 uv;
+    // glm::ivec4 boneIds{0, 0, 0, 0};
+    // glm::vec4 weights{1.0, 0.0, 0.0, 0.0};
     // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
-    mesh.mVertexData = {
-        // Front face (z = +0.5), normal = (0, 0, 1)
-        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}},
-        {{0.5f, -0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.0f, 0.0f}},
-        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1.0f, 1.0f}},
-        {{-0.5f, 0.5f, 0.5f}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0.0f, 1.0f}},
+    int steps = 16;
+    float step_degree = 360.0f / steps;
 
-        // Back face (z = -0.5), normal = (0, 0, -1)
-        {{0.5f, -0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}},
-        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {1.0f, 0.0f}},
-        {{-0.5f, 0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {1.0f, 1.0f}},
-        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}, {0, 1, 0}, {-1, 0, 0}, {0, 1, 0}, {0.0f, 1.0f}},
+    std::vector<VertexAttributes> points{
+        {{0.0f, 0.0f, -.5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}}};
 
-        // Left face (x = -0.5), normal = (-1, 0, 0)
-        {{-0.5f, -0.5f, -0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {0.0f, 0.0f}},
-        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {1.0f, 0.0f}},
-        {{-0.5f, 0.5f, 0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {1.0f, 1.0f}},
-        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}, {0.0f, 1.0f}},
+    for (int i = 0; i < steps; ++i) {
+        float d = glm::radians(i * step_degree);
+        points.push_back(
+            {{glm::cos(d) / 2.0, glm::sin(d) / 2.0, -.5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
+    }
 
-        // Right face (x = +0.5), normal = (1, 0, 0)
-        {{0.5f, -0.5f, 0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {0.0f, 0.0f}},
-        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {1.0f, 0.0f}},
-        {{0.5f, 0.5f, -0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {1.0f, 1.0f}},
-        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}, {1, 1, 0}, {0, 0, -1}, {0, 1, 0}, {0.0f, 1.0f}},
+    points.push_back({{0.0, 0.0, .5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
 
-        // Top face (y = +0.5), normal = (0, 1, 0)
-        {{-0.5f, 0.5f, 0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 0.0f}},
-        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 0.0f}},
-        {{0.5f, 0.5f, -0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 1.0f}},
-        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}, {0, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 1.0f}},
+    for (int i = 0; i < steps; ++i) {
+        float d = glm::radians(i * step_degree);
+        points.push_back(
+            {{glm::cos(d) / 2.0, glm::sin(d) / 2.0, 0.5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
+    }
 
-        // Bottom face (y = -0.5), normal = (0, -1, 0)
-        {{-0.5f, -0.5f, -0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0.0f, 0.0f}},
-        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {1.0f, 0.0f}},
-        {{0.5f, -0.5f, 0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {1.0f, 1.0f}},
-        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0.0f, 1.0f}},
-    };
+    mesh.mVertexData = points;
 
-    // 2 triangles per face, 6 faces = 36 indices
-    mesh.mIndexData = {
-        0,  1,  2,  0,  2,  3,   // Front
-        4,  5,  6,  4,  6,  7,   // Back
-        8,  9,  10, 8,  10, 11,  // Left
-        12, 13, 14, 12, 14, 15,  // Right
-        16, 17, 18, 16, 18, 19,  // Top
-        20, 21, 22, 20, 22, 23,  // Bottom
-    };
+    // bottom base
+    for (int i = 0; i < steps - 1; ++i) {
+        mesh.mIndexData.push_back(0);
+        mesh.mIndexData.push_back(i + 1);
+        mesh.mIndexData.push_back(i + 2);
+    }
+    mesh.mIndexData.push_back(0);
+    mesh.mIndexData.push_back(steps);
+    mesh.mIndexData.push_back(1);
+
+    // top base
+    for (int i = steps + 1; i < steps * 2; ++i) {
+        mesh.mIndexData.push_back(steps + 1);
+        mesh.mIndexData.push_back(i + 1);
+        mesh.mIndexData.push_back(i + 2);
+    }
+    mesh.mIndexData.push_back(steps + 1);
+    mesh.mIndexData.push_back(steps * 2 + 1);
+    mesh.mIndexData.push_back(steps + 2);
+
+    // sides
+    //
+    for (int i = 1; i < steps; ++i) {
+        mesh.mIndexData.push_back(i);
+        mesh.mIndexData.push_back(i + 1);
+        mesh.mIndexData.push_back(i + steps + 1);
+
+        mesh.mIndexData.push_back(i + 1);
+        mesh.mIndexData.push_back(i + steps + 1);
+        mesh.mIndexData.push_back(i + steps + 2);
+    }
+    mesh.mIndexData.push_back(1);
+    mesh.mIndexData.push_back(steps);
+    mesh.mIndexData.push_back(1 + steps + 1);
+
+    mesh.mIndexData.push_back(steps);
+    mesh.mIndexData.push_back(1 + steps + 1);
+    mesh.mIndexData.push_back(steps * 2 + 1);
+
     min = glm::vec3{-0.5, -0.5, -0.5};
     max = glm::vec3{0.5, 0.5, 0.5};
     moveTo(glm::vec3{0.0, 0.0, 2});
@@ -591,13 +613,100 @@ void Cylinder::update(Application* app, float dt, float physicSimulating) {
     wireFrame.updateTransformation(mTransform.mTransformMatrix);
 #endif
     Model::update(app, dt, physicSimulating);
-    // if (mTransform.mDirty) {
-    //     Drawable::getUniformBuffer().queueWrite(0, &mTransform.mObjectInfo, sizeof(ObjectInfo));
-    //     for (auto& [id, mesh] : mFlattenMeshes) {
-    //         mesh.mMaterialBuffer.queueWrite(0, &mesh.mMaterial, sizeof(ShaderMaterial));
-    //     }
-    //     mTransform.mDirty = false;
-    // }
+}
+
+Plane::Plane(Application* app) : Model(CoordinateSystem::Z_UP) {
+    BaseModel::mName = "plane";
+    BaseModel::setType(ModelTypes::CODE);
+    mApp = app;
+}
+
+Model& Plane::uploadToGPU(Application* app) {
+    for (auto& [_mat_id, mesh] : mFlattenMeshes) {
+        mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
+            .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
+            .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
+            .setMappedAtCraetion()
+            .create(&mApp->getRendererResource());
+        mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
+
+        mesh.mIndexBuffer.setLabel("index buffer for object info")
+            .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
+            .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
+            .setMappedAtCraetion()
+            .create(&mApp->getRendererResource());
+        mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
+    }
+
+    mRootNode = new Node{"plane", glm::mat4{1.0}, nullptr, {}, {0}};
+    return *this;
+};
+
+void Plane::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(app, encoder, node);
+
+    for (auto* child : node->mChildrens) {
+        drawGraph(app, encoder, child);
+    }
+}
+
+void Plane::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) { Plane::drawGraph(app, encoder, mRootNode); }
+
+Model& Plane::load(std::string name, Application* app, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
+    Drawable::configure(app);
+
+    mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
+        .setSize(sizeof(glm::mat4))
+        .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
+        .create(&app->getRendererResource());
+
+    mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
+    auto& databuffer = mGlobalMeshTransformationData;
+    mGlobalMeshTransformationBuffer.queueWrite(0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
+
+    auto& mesh = mFlattenMeshes[0];
+
+    // glm::vec3 position;
+    // glm::vec3 normal;
+    // glm::vec3 color;
+    // glm::vec3 tangent;
+    // glm::vec3 biTangent;
+    // glm::vec2 uv;
+    // glm::ivec4 boneIds{0, 0, 0, 0};
+    // glm::vec4 weights{1.0, 0.0, 0.0, 0.0};
+    // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
+
+    mesh.mVertexData = {
+        {{0.5f, -0.5f, 0.0f}, {0, 1, 0}, {1, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f, 0.0f}, {0, 1, 0}, {1, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 0.0f}},
+        {{-0.5f, 0.5f, 0.0f}, {0, 1, 0}, {1, 1, 1}, {1, 0, 0}, {0, 0, -1}, {1.0f, 1.0f}},
+        {{0.5f, 0.5f, 0.0f}, {0, 1, 0}, {1, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 1.0f}},
+
+    };
+
+    // 2 triangles per face, 6 faces = 36 indices
+    mesh.mIndexData = {
+        0, 1, 2, 0, 2, 3,  // Front
+    };
+    min = glm::vec3{-0.5, -0.5, -0.01};
+    max = glm::vec3{0.5, 0.5, 0.01};
+    moveTo(glm::vec3{0.0, 0.0, 2});
+    rotate({0.0, 0.0, 0.0}, 0.0);
+    mScene = nullptr;
+
+#ifdef WIREFRAME_ENABLED
+    auto mesh_wireframe_lines = generateFromMesh(mesh.mIndexData, mesh.mVertexData);
+    wireFrame = app->mLineEngine->create(mesh_wireframe_lines, mTransform.mTransformMatrix, glm::vec3{1.0, 0.0, 0.0});
+#endif
+
+    return *this;
+}
+
+void Plane::update(Application* app, float dt, float physicSimulating) {
+#ifdef WIREFRAME_ENABLED
+    wireFrame.updateTransformation(mTransform.mTransformMatrix);
+#endif
+    Model::update(app, dt, physicSimulating);
 }
 
 CubeLoader::CubeLoader(Application* app) {
@@ -624,6 +733,20 @@ CylinderLoader::CylinderLoader(Application* app) {
 Model* CylinderLoader::getModel() { return mModel; }
 
 void CylinderLoader::onLoad(Application* app, void* params) {
+    (void)params;
+    (void)app;
+};
+
+PlaneLoader::PlaneLoader(Application* app) {
+    mModel = new Plane{app};
+    mModel->load("plane", app, "", nullptr);
+    mModel->uploadToGPU(app);
+    mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+}
+
+Model* PlaneLoader::getModel() { return mModel; }
+
+void PlaneLoader::onLoad(Application* app, void* params) {
     (void)params;
     (void)app;
 };

@@ -36,12 +36,13 @@ static bool isPopopOpen = false;
 void EditorIO::onMouseClick(MouseEvent event) {
     auto click = std::get<Click>(event);
 
-    std::cout << "Click is double clic or not ? " << click.isMouseDoubleClicked << std::endl;
-    if (click.isMouseDoubleClicked) {
-        if (click.click == GLFW_MOUSE_BUTTON_RIGHT) {
-            isPopopOpen = true;
-        }
+    // std::cout << "Click is double clic or not ? " << click.isMouseDoubleClicked << std::endl;
+    // if (click.isMouseDoubleClicked) {
+    // Core::Logger::warn("{}", "not a double click");
+    if (click.click == GLFW_MOUSE_BUTTON_MIDDLE) {
+        isPopopOpen = true;
     }
+    // }
 }
 
 static bool isAddShapeOpen = false;
@@ -55,6 +56,11 @@ void AddShapeMenu() {
         ImGui::Text("Shapes");
         ImGui::Separator();
         if (ImGui::MenuItem("Plane")) {
+            ModelRegistry::instance().registerModel("my_plane", [](Application* app) -> LoadModelResult {
+                PlaneLoader model = PlaneLoader{app};
+                model.onLoad(app, nullptr);
+                return {model.getModel(), Visibility_User};
+            });
         }
         if (ImGui::MenuItem("Cube")) {
             ModelRegistry::instance().registerModel("cube my", [](Application* app) -> LoadModelResult {

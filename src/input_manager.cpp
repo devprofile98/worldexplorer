@@ -25,10 +25,11 @@ void InputManager::handleButton(GLFWwindow* window, int click, int action, int m
     glfwGetCursorPos(window, &xpos, &ypos);
 
     ImGuiIO& io = ImGui::GetIO();
+    bool is_double = ImGui::IsMouseDoubleClicked(click);
     io.AddMouseButtonEvent(click, action == GLFW_PRESS);
 
     if (!io.WantCaptureMouse) {
-        MouseEvent event = Click{window, xpos, ypos, click, action, mods, ImGui::IsMouseDoubleClicked(click)};
+        MouseEvent event = Click{window, xpos, ypos, click, action, mods, is_double};
 
         for (auto* listener : instance().mMouseButtonListeners) {
             listener->onMouseClick(event);

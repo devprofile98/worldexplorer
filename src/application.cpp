@@ -1501,7 +1501,9 @@ bool Application::initGui() {
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::GetIO();
+    auto& io = ImGui::GetIO();
+    io.MouseDoubleClickTime = 2.0f;
+    io.MouseDoubleClickMaxDist = 10.0f;
 
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOther(this->getRendererResource().window, true);
@@ -1527,6 +1529,8 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
     ImGui::NewFrame();
 
     ImGuiIO& io = ImGui::GetIO();
+    io.MouseDoubleClickTime = 2.0f;
+    io.MouseDoubleClickMaxDist = 10.0f;
     if (!mEditor->mEditorActive) {
         // if (!true) {
         // io.ClearInputKeys();

@@ -239,4 +239,4 @@ struct TTerrain : public IModel {
         };
 };
 
-USER_REGISTER_MODEL("terrain", TTerrain);
+// USER_REGISTER_MODEL("terrain", TTerrain);

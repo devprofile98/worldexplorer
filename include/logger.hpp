@@ -13,26 +13,23 @@ namespace Core::Logger {
 /*}*/
 
 template <typename... Args>
-static void info(const char *fmt_str, Args &&...dpargs) {  // Use const char* here
+static void info(fmt::format_string<Args...> fmt, Args &&...dpargs) {  // Use const char* here
     // Use fmt::runtime to explicitly tell spdlog/fmt to parse this format string at runtime
-    spdlog::info(fmt::runtime(fmt_str), std::forward<Args>(dpargs)...);
+    spdlog::info(fmt::runtime(fmt), std::forward<Args>(dpargs)...);
 }
 
 template <typename... Args>
-static void error(const char *fmt_str, Args &&...dpargs) {  // Use const char* here
-    spdlog::error(fmt::runtime(fmt_str), std::forward<Args>(dpargs)...);
+static void error(fmt::format_string<Args...> fmt, Args &&...dpargs) {  // Use const char* here
+    spdlog::error(fmt::runtime(fmt), std::forward<Args>(dpargs)...);
 }
 
-/*template <typename... Args>*/
-/*inline void error(const char *fmt, Args &&...dpargs) {*/
-/*    spdlog::error(fmt, dpargs...);*/
-/*}*/
 template <typename... Args>
-inline void warn(const char *fmt, Args &&...dpargs) {
-    spdlog::warn(fmt, dpargs...);
+inline void warn(fmt::format_string<Args...> fmt, Args &&...dpargs) {
+    spdlog::warn(fmt, std::forward<Args>(dpargs)...);
 }
+
 template <typename... Args>
-inline void debug(const char *fmt, Args &&...dpargs) {
+inline void debug(fmt::format_string<Args...> fmt, Args &&...dpargs) {
     spdlog::debug(fmt, dpargs...);
 }
 
