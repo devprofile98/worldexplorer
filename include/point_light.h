@@ -45,6 +45,7 @@ class LightManager {
         Light* get(size_t index);
         void uploadToGpu(Application* app, WGPUBuffer buffer);
         void update(int index, bool updateDebugLines = true);
+        void update(Light* light);
 
         void renderGUI();
         void nextLight();

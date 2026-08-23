@@ -161,7 +161,7 @@ BindingGroup& BindingGroup::addTexture(uint32_t bindingNumber, BindGroupEntryVis
     entry_layout.visibility = visibilityFrom(visibleTo);
     entry_layout.texture.sampleType = sampleTypeFrom(sampleType);
     entry_layout.texture.viewDimension = viewDimensionFrom(viewDim);
-    std::cout << "binding at " << bindingNumber << " " << entry_layout.buffer.type << std::endl;
+    // std::cout << "binding at " << bindingNumber << " " << entry_layout.buffer.type << std::endl;
     this->add(entry_layout);
     return *this;
 }

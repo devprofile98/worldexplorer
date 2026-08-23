@@ -114,6 +114,23 @@ void LightManager::update(int index, bool updateDebugLines) {
         }
     }
 }
+void LightManager::update(Light* light) {
+    glm::mat4 t{1.0};
+    t = glm::translate(t, glm::vec3(light->mPosition));
+    if (light->type == LightType::SPOT) {
+        glm::quat rot = rotationBetweenVectors(glm::vec3{0.0, 0.0, 1.0}, light->mDirection);
+        t = t * glm::toMat4(rot);
+    }
+    mApp->mLightBuffer.queueWrite(sizeof(Light) * mSelectedLightInGui, light, sizeof(Light));
+
+    if (true) {
+        if (boxId < 1024) {
+            mApp->mLineEngine->updateLineTransformation(boxId, t);
+        } else {
+            boxId = mApp->mLineEngine->addLines(generateCone(), t);
+        }
+    }
+}
 
 void LightManager::renderGUI() {
     auto* light = get(mSelectedLightInGui);

@@ -54,7 +54,7 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
     mNumOfCascades = cascadeNumber;
     mRenderTarget = new Texture{rc.device, screen, screen, TextureDimension::TEX_2D,
                                 WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment};
-    mRenderTarget->createView();
+    mRenderTarget->setDefaultTextureView(mRenderTarget->createView());
 
     mShadowDepthTexture = new Texture{rc.device,
                                       screen,
@@ -64,11 +64,28 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
                                       WGPUTextureFormat_Depth24Plus,
                                       5};
 
-    mShadowDepthTexture->createViewArray(0, 5);
-    for (size_t c = 0; c < mNumOfCascades; c++) {
-        mSubFrustums.push_back(new ShadowFrustum{mApp, mRenderTarget->getTextureView(),
-                                                 mShadowDepthTexture->createViewDepthOnly2(c, 1),
-                                                 "cascade" + std::to_string(c)});
+    auto texture_view = mShadowDepthTexture->createView(
+        Texture::ViewDesc{.base = 0,
+                          .count = 5,
+                          .baseMip = 0,
+                          .MipLevelCount = mShadowDepthTexture->getTextureDescriptor().mipLevelCount,
+                          .format = mShadowDepthTexture->getTextureDescriptor().format,
+                          .dimension = WGPUTextureViewDimension_2DArray});
+
+    mShadowDepthTexture->setDefaultTextureView(texture_view);
+
+    for (uint32_t c = 0; c < mNumOfCascades; c++) {
+        auto desc = mShadowDepthTexture->getTextureDescriptor();
+        mSubFrustums.push_back(
+            new ShadowFrustum{mApp, mRenderTarget->getTextureView(),
+
+                              mShadowDepthTexture->createView({.base = c,
+                                                               .count = 1,
+                                                               .baseMip = 0,
+                                                               .MipLevelCount = desc.mipLevelCount,
+                                                               .format = desc.format,
+                                                               .aspect = WGPUTextureAspect_DepthOnly}),
+                              "cascade" + std::to_string(c)});
     }
     // for projection
     auto bind_group_layout =
@@ -397,10 +414,15 @@ void ShadowPass::render(ModelRegistry::ModelContainer& models, WGPURenderPassEnc
     }
 }
 
-WGPUTextureView ShadowPass::getShadowMapView() { return mShadowDepthTexture->getTextureViewArray(); }
+WGPUTextureView ShadowPass::getShadowMapView() { return mShadowDepthTexture->getTextureView(); }
 
 WGPUTextureView ShadowPass::getTextureView(size_t level, size_t count) {
-    return mShadowDepthTexture->createViewDepthOnly2(0, 1);
+    return mShadowDepthTexture->createView({.base = 0,
+                                            .count = 1,
+                                            .baseMip = 0,
+                                            .MipLevelCount = mShadowDepthTexture->getTextureDescriptor().mipLevelCount,
+                                            .format = mShadowDepthTexture->getTextureDescriptor().format,
+                                            .aspect = WGPUTextureAspect_DepthOnly});
 }
 
 void printMatrix(const glm::mat4& matrix) {

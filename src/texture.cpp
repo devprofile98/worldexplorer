@@ -23,11 +23,9 @@ extern bool no_texture;
 
 namespace {
 
-void loaderCallback(TextureLoader* loader, TextureLoader::LoadRequest* request) {
+void loaderCallback(TextureLoader*, TextureLoader::LoadRequest* request) {
     // Heavy work: read file + generate mipmaps on CPU
     request->baseTexture->writeBaseTexture(request->path);
-    // request->baseTexture->uploadToGPU(request->queue);
-    // request->promise.set_value(request->baseTexture);
 }
 }  // namespace
 
@@ -52,7 +50,9 @@ std::shared_ptr<Texture> Texture::asyncLoadTexture(Registery<std::string, Textur
 
     registery->addToRegistery(path, texture);
 
-    if (texture->createView() == nullptr) {
+    auto texture_view = texture->createView();
+    texture->setDefaultTextureView(texture_view);
+    if (texture_view == nullptr) {
         std::cout << std::format("Failed to create view for at {}\n", path);
     } else {
         std::cout << std::format("Successfully loaded texture at {}\n", path);
@@ -61,124 +61,22 @@ std::shared_ptr<Texture> Texture::asyncLoadTexture(Registery<std::string, Textur
 }
 
 WGPUTextureView Texture::createView() {
-    if (mIsTextureAlive) {
-        WGPUTextureViewDescriptor texture_view_desc = {};
-        texture_view_desc.aspect = WGPUTextureAspect_All;
-        texture_view_desc.baseArrayLayer = 0;
-        texture_view_desc.arrayLayerCount = 1;
-        texture_view_desc.baseMipLevel = 0;
-        texture_view_desc.mipLevelCount = mDescriptor.mipLevelCount;
-        texture_view_desc.dimension = WGPUTextureViewDimension_2D;
-        texture_view_desc.format = mDescriptor.format;
-        mTextureView = wgpuTextureCreateView(mTexture, &texture_view_desc);
-        return mTextureView;
-    }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
-    return nullptr;
+    return createView(
+        Texture::ViewDesc{.label = "def", .MipLevelCount = mDescriptor.mipLevelCount, .format = mDescriptor.format});
 }
 
-WGPUTextureView Texture::createView(uint32_t base, uint32_t count, uint32_t baseMip, uint32_t mipLevelCount) {
+WGPUTextureView Texture::createView(const Texture::ViewDesc& desc) {
     if (mIsTextureAlive) {
         WGPUTextureViewDescriptor texture_view_desc = {};
-        texture_view_desc.aspect = WGPUTextureAspect_All;
-        texture_view_desc.baseArrayLayer = base;
-        texture_view_desc.arrayLayerCount = count;
-        texture_view_desc.baseMipLevel = baseMip;
-        texture_view_desc.mipLevelCount = mipLevelCount;
-        texture_view_desc.dimension = WGPUTextureViewDimension_2D;
-        texture_view_desc.format = mDescriptor.format;
-        return wgpuTextureCreateView(mTexture, &texture_view_desc);
-        // return mTextureView;
-    }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
-    return nullptr;
-}
-
-WGPUTextureView Texture::createViewCube(uint32_t base, uint32_t count) {
-    if (mIsTextureAlive) {
-        WGPUTextureViewDescriptor texture_view_descriptor = {};
-        texture_view_descriptor.nextInChain = nullptr;
-        texture_view_descriptor.format = WGPUTextureFormat_RGBA8Unorm;
-        texture_view_descriptor.dimension = WGPUTextureViewDimension_Cube;
-        texture_view_descriptor.baseMipLevel = 0;
-        texture_view_descriptor.mipLevelCount = 1;
-        texture_view_descriptor.baseArrayLayer = base;
-        texture_view_descriptor.arrayLayerCount = count;
-        mTextureView = wgpuTextureCreateView(mTexture, &texture_view_descriptor);
-        return mTextureView;
-    }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
-    return nullptr;
-}
-
-WGPUTextureView Texture::createViewDepthStencil(uint32_t base, uint32_t count) {
-    if (mIsTextureAlive) {
-        WGPUTextureViewDescriptor texture_view_desc = {};
-        texture_view_desc.aspect = WGPUTextureAspect_All;
-        texture_view_desc.baseArrayLayer = base;
-        texture_view_desc.arrayLayerCount = count;
-        texture_view_desc.baseMipLevel = 0;
-        texture_view_desc.mipLevelCount = mDescriptor.mipLevelCount;
-        texture_view_desc.dimension = WGPUTextureViewDimension_2D;
-        texture_view_desc.format = mDescriptor.format;
-
-        mTextureView = wgpuTextureCreateView(mTexture, &texture_view_desc);
-        return mTextureView;
-    }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
-    return nullptr;
-}
-
-WGPUTextureView Texture::createViewDepthOnly(uint32_t base, uint32_t count) {
-    if (mIsTextureAlive) {
-        WGPUTextureViewDescriptor texture_view_desc = {};
-        texture_view_desc.aspect = WGPUTextureAspect_DepthOnly;
-        texture_view_desc.baseArrayLayer = base;
-        texture_view_desc.arrayLayerCount = count;
-        texture_view_desc.baseMipLevel = 0;
-        texture_view_desc.mipLevelCount = mDescriptor.mipLevelCount;
-        texture_view_desc.dimension = WGPUTextureViewDimension_2D;
-        texture_view_desc.format = mDescriptor.format;
-        if (texture_view_desc.format == WGPUTextureFormat_Depth24PlusStencil8) {
-            texture_view_desc.format = WGPUTextureFormat_Depth24Plus;  // Correct depth-only format
-        }
-        return wgpuTextureCreateView(mTexture, &texture_view_desc);
-        /*return mTextureView;*/
-    }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
-    return nullptr;
-}
-
-WGPUTextureView Texture::createViewDepthOnly2(uint32_t base, uint32_t count) {
-    if (mIsTextureAlive) {
-        WGPUTextureViewDescriptor texture_view_desc = {};
-        texture_view_desc.aspect = WGPUTextureAspect_DepthOnly;
-        texture_view_desc.baseArrayLayer = base;
-        texture_view_desc.arrayLayerCount = count;
-        texture_view_desc.baseMipLevel = 0;
-        texture_view_desc.mipLevelCount = mDescriptor.mipLevelCount;
-        texture_view_desc.dimension = WGPUTextureViewDimension_2D;
-        texture_view_desc.format = mDescriptor.format;
+        texture_view_desc.aspect = desc.aspect;
+        texture_view_desc.baseArrayLayer = desc.base;
+        texture_view_desc.arrayLayerCount = desc.count;
+        texture_view_desc.baseMipLevel = desc.baseMip;
+        texture_view_desc.mipLevelCount = desc.MipLevelCount;
+        texture_view_desc.dimension = desc.dimension;
+        texture_view_desc.format = desc.format;
         return wgpuTextureCreateView(mTexture, &texture_view_desc);
     }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
-    return nullptr;
-}
-
-WGPUTextureView Texture::createViewArray(uint32_t base, uint32_t count) {
-    if (mIsTextureAlive) {
-        WGPUTextureViewDescriptor texture_view_desc = {};
-        texture_view_desc.aspect = WGPUTextureAspect_All;
-        texture_view_desc.baseArrayLayer = base;
-        texture_view_desc.arrayLayerCount = count;
-        texture_view_desc.baseMipLevel = 0;
-        texture_view_desc.mipLevelCount = mDescriptor.mipLevelCount;
-        texture_view_desc.dimension = WGPUTextureViewDimension_2DArray;
-        texture_view_desc.format = mDescriptor.format;
-        mArrayTextureView = wgpuTextureCreateView(mTexture, &texture_view_desc);
-        return mArrayTextureView;
-    }
-    std::cout << "failed here " << mIsTextureAlive << std::endl;
     return nullptr;
 }
 
@@ -361,15 +259,13 @@ Texture::~Texture() {
 
 WGPUTexture Texture::getTexture() { return mTexture; }
 
+WGPUTextureDescriptor Texture::getTextureDescriptor() { return mDescriptor; }
+
 const std::string& Texture::getName() { return mLabel; }
 
 void Texture::setName(const std::string& name) { mLabel = name; }
 
 Texture& Texture::setBufferData(std::vector<uint8_t>& data) {
-    // if (mBufferData.size() == 0) {
-    //     mBufferData.reserve(1);
-    //     mBufferData.resize(1);
-    // }
     mBufferData[0] = data;
     return *this;
 }
@@ -430,16 +326,20 @@ void generateMipmapCompute(Texture* texture, size_t mipLevel, uint32_t layerCoun
     auto [width, height] = texture->getTextureSize();
     for (uint32_t layer = 0; layer < layerCount; ++layer) {
         for (uint8_t lvl = 1; lvl < mipLevel; ++lvl) {
-            // std::cout << "mip level " << ((size_t)lvl) << " for " << texture->getName() << " : " <<
-            // texture->getPath()
-            //           << std::endl;
             uint8_t src_mip = lvl - 1;
             uint8_t dst_mip = lvl;
 
-            // WGPUTextureViewDescriptor src_desc = {};
-            // src_desc.label = {"src mip", WGPU_STRLEN};
-            auto src_view = texture->createView(layer, 1, src_mip, 1);
-            auto dst_view = texture->createView(layer, 1, dst_mip, 1);
+            auto src_view = texture->createView(Texture::ViewDesc{.base = layer,
+                                                                  .count = 1,
+                                                                  .baseMip = src_mip,
+                                                                  .MipLevelCount = 1,
+                                                                  .format = texture->getTextureDescriptor().format});
+
+            auto dst_view = texture->createView(Texture::ViewDesc{.base = layer,
+                                                                  .count = 1,
+                                                                  .baseMip = dst_mip,
+                                                                  .MipLevelCount = 1,
+                                                                  .format = texture->getTextureDescriptor().format});
 
             std::vector<WGPUBindGroupEntry> entries(2);
 
@@ -574,9 +474,15 @@ void Texture::Destroy() {
     }
 }
 
+Texture& Texture::setDefaultTextureView(WGPUTextureView defaultView) {
+    mTextureView = defaultView;
+    return *this;
+}
+
 WGPUTextureView Texture::getTextureView() { return mTextureView; }
-WGPUTextureView Texture::getTextureViewArray() { return mArrayTextureView; };
+
 std::filesystem::path Texture::getPath() const { return mPath; }
+
 std::pair<size_t, size_t> Texture::getTextureSize() const { return {mWidth, mHeight}; }
 
 std::vector<uint8_t> Texture::expandToRGBA(uint8_t* data, size_t height, size_t width) {

@@ -50,6 +50,7 @@ WaterReflectionPass::WaterReflectionPass(Application* app, const std::string& na
 
     // Create the view of the RenderTarget manipulated by the rasterizer
     mRenderTargetView = mRenderTarget->createView();
+    mRenderTarget->setDefaultTextureView(mRenderTargetView);
 
     // create depth target
     WGPUTextureFormat depth_texture_format = WGPUTextureFormat_Depth24PlusStencil8;
@@ -63,7 +64,16 @@ WaterReflectionPass::WaterReflectionPass(Application* app, const std::string& na
                                 "Water depth texture"};
 
     // Create the view of the depth texture manipulated by the rasterizer
-    mDepthTextureView = mDepthTexture->createViewDepthStencil();
+    // mDepthTextureView = mDepthTexture->createViewDepthStencil();
+
+    mDepthTextureView = mDepthTexture->createView(
+        Texture::ViewDesc{.base = 0,
+                          .count = 1,
+                          .baseMip = 0,
+                          .MipLevelCount = mDepthTexture->getTextureDescriptor().mipLevelCount,
+                          .format = WGPUTextureFormat_Depth24PlusStencil8});
+
+    mDepthTexture->setDefaultTextureView(mDepthTextureView);
 
     // Create Render pipeline
     mDefaultCameraIndex.setLabel("defualt camera index buffer")
@@ -172,6 +182,7 @@ WaterRefractionPass::WaterRefractionPass(Application* app, const std::string& na
 
     // Create the view of the RenderTarget manipulated by the rasterizer
     mRenderTargetView = mRenderTarget->createView();
+    mRenderTarget->setDefaultTextureView(mRenderTargetView);
 
     // create depth target
     WGPUTextureFormat depth_texture_format = WGPUTextureFormat_Depth24PlusStencil8;
@@ -185,7 +196,14 @@ WaterRefractionPass::WaterRefractionPass(Application* app, const std::string& na
                                 "Water depth texture"};
 
     // Create the view of the depth texture manipulated by the rasterizer
-    mDepthTextureView = mDepthTexture->createViewDepthStencil();
+    mDepthTextureView = mDepthTexture->createView(
+        Texture::ViewDesc{.base = 0,
+                          .count = 1,
+                          .baseMip = 0,
+                          .MipLevelCount = mDepthTexture->getTextureDescriptor().mipLevelCount,
+                          .format = WGPUTextureFormat_Depth24PlusStencil8});
+
+    mDepthTexture->setDefaultTextureView(mDepthTextureView);
 
     // clip plane bind group configuration
     mDefaultClipPlaneBG.addBuffer(0,  //

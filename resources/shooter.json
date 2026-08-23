@@ -312,7 +312,7 @@
       "childrens": [],
       "cs": "z",
       "default_clip": "",
-      "enabled": false,
+      "enabled": true,
       "id": "container",
       "instance": [
         {

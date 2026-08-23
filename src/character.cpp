@@ -723,6 +723,7 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
         std::string idleAction;
         JPH::CharacterVirtual* physicalCharacter;
         std::vector<Model*> inventory{};
+        LineGroup capsuledebuglines;
 
         HumanInputHandler(std::string name)
             : name(name),
@@ -1101,75 +1102,6 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
             return moveDir;
         }
 
-        // void decideCurrentAnimation2(Model* model, float dt) {
-        //     static std::string last_clip;
-        //     std::string clip_name;
-        //     bool loop = false;
-        //     model->getAnimation()->isEnded();
-        //
-        //     // std::cout << std::hex << stateBit << std::endl;
-        //
-        //     if (isAiming) {
-        //         if (isShooting && weapon != nullptr) {
-        //             if (!model->getAnimation()->isEnded()) {
-        //                 clip_name = attackAction;
-        //                 loop = false;
-        //             } else {
-        //                 clip_name = idleAction;
-        //                 loop = true;
-        //                 isShooting = false;
-        //             }
-        //         } else {
-        //             isShooting = false;
-        //             clip_name = idleAction;
-        //             loop = true;
-        //         }
-        //     } else {
-        //         switch (state) {
-        //             case Idle: {
-        //                 clip_name = idleAction;
-        //                 loop = true;
-        //                 break;
-        //             }
-        //             case Walking: {
-        //                 if (!isInJump) {
-        //                     clip_name = "Walk_Loop";
-        //                     loop = true;
-        //                 }
-        //                 break;
-        //             }
-        //             case Running: {
-        //                 if (!isInJump) {
-        //                     clip_name = "Sprint_Loop";
-        //                     loop = true;
-        //                 }
-        //                 break;
-        //             }
-        //             case Crouch: {
-        //                 if (!isInJump) {
-        //                     clip_name = "Crouch_Fwd_Loop";
-        //                     loop = true;
-        //                 }
-        //                 break;
-        //             }
-        //             case Falling:
-        //             case Jumping: {
-        //                 clip_name = "Jump_Start";
-        //                 loop = false;
-        //                 break;
-        //             }
-        //             default:
-        //                 clip_name = idleAction;
-        //                 loop = true;
-        //                 break;
-        //         }
-        //     }
-        //     if (last_clip != clip_name) {
-        //         model->getAnimation()->playAction(clip_name, loop);
-        //         last_clip = clip_name;
-        //     }
-        // }
-
         void decideCurrentAnimation(Model* model, float dt) {
             static std::string last_clip;
             std::string clip_name;
@@ -1263,16 +1195,9 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
                 } else {
                     footstep_sound.setPosition(pos);
                 }
-                // footstep_sound = PawnBehaviour::app->getAudioEngine()->playLooping(
-                //     "/home/ahmad/Downloads/footstep.mp3", pos.x, pos.y, pos.z, true, isWalking ? 0.5 : (1.0));
-                // } else {
-                //     PawnBehaviour::app->getAudioEngine()->setSoundPosition(footstep_sound, pos.x, pos.y, pos.z);
-                // }
             }
             if (!isWalking && footstep_sound.isValid()) {
-                // PawnBehaviour::app->getAudioEngine()->stopSound(footstep_sound);
                 footstep_sound.stop();
-                // footstep_sound = nullptr;
             }
 
             auto current_speed = speed;
@@ -1340,18 +1265,11 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
             desired_rotation.w = new_rotation.GetW();
             model->rotate(desired_rotation);
 
-            // if (transitoin.active) {
-            //     transitoin.timeLeft -= dt;
-            //     auto t = glm::clamp(transitoin.timeLeft, 0.0f, 1.0f);
-            //
-            //     float eased_t = t * t * (3.0f - 2.0f * t);
-            //     targetDistance = glm::mix(transitoin.from, transitoin.to, 1 - eased_t);
-            //
-            //     if (transitoin.timeLeft <= 0) {
-            //         transitoin.active = false;
-            //     }
-            // }
             stateBit = 0;
+
+            capsuledebuglines.updateTransformation(glm::translate(glm::mat4{1.0}, model->mTransform.getPosition()) *
+                                                   glm::scale(glm::mat4{1.0}, glm::vec3{1.0f}));
+            capsuledebuglines.updateVisibility(true);
         }
 
         glm::vec3 getForward() override { return glm::normalize(glm::cross(front, up)); }
@@ -1361,11 +1279,16 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
 
             footstep = {PawnBehaviour::app->getAudioEngine(), "footstep"};
 
-            physicalCharacter = physics::createCharacter(physics::createCapsuleShape(0.4f, 0.130f), {0.0, 0.0, 2},
-                                                         reinterpret_cast<JPH::uint64>(model));
+            physicalCharacter = physics::createCharacter(physics::createCapsuleShape(0.4f / 5.0, 0.130f / 1.0),
+                                                         {0.0, 0.0, 2}, reinterpret_cast<JPH::uint64>(model));
+            capsuledebuglines =
+                PawnBehaviour::app->mLineEngine
+                    ->create(generateCapsule(0.4f / 5.0, 0.130f / 1.0), glm::mat4{0.0}, glm::vec3{0.5, 0.5, 0.0})
+                    .updateVisibility(false);
 
             static auto listener = new MyCharacterContactListener{};
             listener->character = static_cast<Model*>(model);
+            model->scale({0.1f, 0.1f, 0.1f});
             physicalCharacter->SetListener(listener);
 
             std::vector<std::string> upper_bones = {"DEF-shinL",  "DEF-shinR",  "DEF-toetipR", "DEF-toetipL",

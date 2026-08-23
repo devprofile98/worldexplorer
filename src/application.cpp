@@ -229,6 +229,7 @@ void Application::initializePipeline() {
     // creating default diffuse texture
     mDefaultDiffuse = new Texture{mRendererResource->device, 1, 1, TextureDimension::TEX_2D};
     WGPUTextureView default_diffuse_texture_view = mDefaultDiffuse->createView();
+    mDefaultDiffuse->setDefaultTextureView(default_diffuse_texture_view);
     std::vector<uint8_t> texture_data = {255, 0, 255, 255};  // Purple color for Default texture color
     mDefaultDiffuse->setBufferData(texture_data);
     mDefaultDiffuse->uploadToGPU(mRendererResource->queue);
@@ -236,6 +237,7 @@ void Application::initializePipeline() {
     // Creating default meatlic-roughness texture
     mDefaultMetallicRoughness = new Texture{mRendererResource->device, 1, 1, TextureDimension::TEX_2D};
     WGPUTextureView default_metallic_roughness_texture_view = mDefaultMetallicRoughness->createView();
+    mDefaultMetallicRoughness->setDefaultTextureView(default_metallic_roughness_texture_view);
     texture_data = {255, 120, 10, 255};
     mDefaultMetallicRoughness->setBufferData(texture_data);
     mDefaultMetallicRoughness->uploadToGPU(mRendererResource->queue);
@@ -243,6 +245,7 @@ void Application::initializePipeline() {
     // Creating default normal-map texture
     mDefaultNormalMap = new Texture{mRendererResource->device, 1, 1, TextureDimension::TEX_2D};
     WGPUTextureView default_normal_map_view = mDefaultNormalMap->createView();
+    mDefaultNormalMap->setDefaultTextureView(default_normal_map_view);
     texture_data = {220, 220, 220, 255};
     mDefaultNormalMap->setBufferData(texture_data);
     mDefaultNormalMap->uploadToGPU(mRendererResource->queue);
@@ -621,7 +624,14 @@ void Application::onResize() {
     createHDRTexture();
     initDepthBuffer();
 
-    mOutlinePass->mTextureView = mDepthTexture->createViewDepthOnly();
+    // mOutlinePass->mTextureView = mDepthTexture->createViewDepthOnly();
+    auto desc = mDepthTexture->getTextureDescriptor();
+    mOutlinePass->mTextureView = mDepthTexture->createView({.base = 0,
+                                                            .count = 1,
+                                                            .baseMip = 0,
+                                                            .MipLevelCount = desc.mipLevelCount,
+                                                            .format = WGPUTextureFormat_Depth24Plus,
+                                                            .aspect = WGPUTextureAspect_DepthOnly});
     mOutlinePass->createSomeBinding();
 
     mHDRpp->onResize();
@@ -814,7 +824,7 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
                                     WGPUTextureFormat_BGRA8Unorm,
                                     1,
                                     "shadow converted texture"};
-    shadow_converterd->createView();
+    shadow_converterd->setDefaultTextureView(shadow_converterd->createView());
 
     return true;
 }
@@ -1446,7 +1456,15 @@ bool Application::initDepthBuffer() {
                                 "Standard depth texture"};
 
     // Create the view of the depth texture manipulated by the rasterizer
-    mDepthTextureView = mDepthTexture->createViewDepthStencil();
+    // mDepthTextureView = mDepthTexture->createViewDepthStencil();
+    mDepthTextureView = mDepthTexture->createView(
+        Texture::ViewDesc{.base = 0,
+                          .count = 1,
+                          .baseMip = 0,
+                          .MipLevelCount = mDepthTexture->getTextureDescriptor().mipLevelCount,
+                          .format = WGPUTextureFormat_Depth24PlusStencil8});
+
+    mDepthTexture->setDefaultTextureView(mDepthTextureView);
 
     mDepthPrePass->getRenderDesc(mDepthTextureView);
     m3DviewportPass->initTargets();
@@ -1484,7 +1502,7 @@ bool Application::createHDRTexture() {
                               1,  // sampleCount
                               "HDR Color Texture"};
 
-    mHDRTexture->createView();
+    mHDRTexture->setDefaultTextureView(mHDRTexture->createView());
     return true;
 }
 

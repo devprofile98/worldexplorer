@@ -32,7 +32,18 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
                                            base_path / "mud" / "roughness.jpg"},
         WGPUTextureFormat_RGBA8Unorm, 3};
     mGrass->setName("grass texture");
-    mGrass->createViewArray(0, 3);
+    // mGrass->createViewArray(0, 3);
+
+    auto texture_view_desc = Texture::ViewDesc{.base = 0,
+                                               .count = 5,
+                                               .baseMip = 0,
+                                               .MipLevelCount = mGrass->getTextureDescriptor().mipLevelCount,
+                                               .format = mGrass->getTextureDescriptor().format,
+                                               .dimension = WGPUTextureViewDimension_2DArray};
+
+    auto texture_view = mGrass->createView(texture_view_desc);
+    mGrass->setDefaultTextureView(texture_view);
+
     mGrass->uploadToGPU(mApp->getRendererResource().queue);
 
     auto mRock = new Texture{mApp->getRendererResource().device,
@@ -41,7 +52,8 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
                                                                 base_path / "Rock" / "Rock060_1K-JPG_Roughness.jpg"},
                              WGPUTextureFormat_RGBA8Unorm, 3};
     mRock->setName("rock texture");
-    mRock->createViewArray(0, 3);
+    // mRock->createViewArray(0, 3);
+    mRock->setDefaultTextureView(mRock->createView(texture_view_desc));
     mRock->uploadToGPU(mApp->getRendererResource().queue);
 
     auto mSand = new Texture{mApp->getRendererResource().device,
@@ -50,7 +62,8 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
                                                                 base_path / "aerial" / "aerial_beach_01_rough_1k.jpg"},
                              WGPUTextureFormat_RGBA8Unorm, 3};
     mSand->setName("sand texture");
-    mSand->createViewArray(0, 3);
+    // mSand->createViewArray(0, 3);
+    mSand->setDefaultTextureView(mSand->createView(texture_view_desc));
     mSand->uploadToGPU(mApp->getRendererResource().queue);
 
     auto mSnow = new Texture{mApp->getRendererResource().device,
@@ -59,7 +72,8 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
                                                                 base_path / "snow" / "snow_02_rough_1k.jpg"},
                              WGPUTextureFormat_RGBA8Unorm, 3};
     mSnow->setName("snow texture");
-    mSnow->createViewArray(0, 3);
+    // mSnow->createViewArray(0, 3);
+    mSnow->setDefaultTextureView(mSnow->createView(texture_view_desc));
     mSnow->uploadToGPU(mApp->getRendererResource().queue);
     std::vector<Texture*> mTempTextures = {mGrass, mRock, mSand, mSnow};
 
@@ -67,22 +81,22 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
     mBindingData[0] = {};
     mBindingData[0].nextInChain = nullptr;
     mBindingData[0].binding = 0;
-    mBindingData[0].textureView = mTempTextures[0]->getTextureViewArray();
+    mBindingData[0].textureView = mTempTextures[0]->getTextureView();
 
     mBindingData[1] = {};
     mBindingData[1].nextInChain = nullptr;
     mBindingData[1].binding = 1;
-    mBindingData[1].textureView = mTempTextures[1]->getTextureViewArray();
+    mBindingData[1].textureView = mTempTextures[1]->getTextureView();
 
     mBindingData[2] = {};
     mBindingData[2].nextInChain = nullptr;
     mBindingData[2].binding = 2;
-    mBindingData[2].textureView = mTempTextures[2]->getTextureViewArray();
+    mBindingData[2].textureView = mTempTextures[2]->getTextureView();
 
     mBindingData[3] = {};
     mBindingData[3].nextInChain = nullptr;
     mBindingData[3].binding = 3;
-    mBindingData[3].textureView = mTempTextures[3]->getTextureViewArray();
+    mBindingData[3].textureView = mTempTextures[3]->getTextureView();
 
     custom_bindgroup.create(mApp->getRendererResource(), mBindingData);
 

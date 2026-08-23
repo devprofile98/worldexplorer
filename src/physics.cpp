@@ -288,10 +288,8 @@ CharacterVirtual* createCharacter(Ref<Shape> shape, const glm::vec3& initialPosi
 }
 
 void updateCharacter(CharacterVirtual* physicalCharacter, float dt, Vec3 movement) {
-    // Settings for our update function
     CharacterVirtual::ExtendedUpdateSettings update_settings;
 
-    // This is the key line — tell it what horizontal velocity you want on the ground
     update_settings.mStickToFloorStepDown = JPH::Vec3(0, -0.5f, 0);  // optional: step down small ledges
     update_settings.mWalkStairsStepUp = JPH::Vec3(0, 0.2f, 0);       // optional: climb stairs
                                                                      //

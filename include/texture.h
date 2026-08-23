@@ -45,8 +45,10 @@ class Texture {
 
         // Getter functions
         WGPUTexture getTexture();
+        WGPUTextureDescriptor getTextureDescriptor();
         const std::string& getName();
         void setName(const std::string& name);
+        Texture& setDefaultTextureView(WGPUTextureView defaultView);
         WGPUTextureView getTextureView();
         WGPUTextureView getTextureViewArray();
         std::filesystem::path getPath() const;
@@ -54,13 +56,22 @@ class Texture {
 
         Texture& setBufferData(std::vector<uint8_t>& data);
         std::vector<uint8_t>& getBuffer(size_t level = 0);
+
+        struct ViewDesc {
+                std::string label = "def";
+                uint32_t base = 0;
+                uint32_t count = 1;
+                uint32_t baseMip = 0;
+                uint32_t MipLevelCount = 1;
+                WGPUTextureFormat format = WGPUTextureFormat_RGBA8Unorm;
+                WGPUTextureViewDimension dimension = WGPUTextureViewDimension_2D;
+                WGPUTextureAspect aspect = WGPUTextureAspect_All;
+                WGPUTextureUsage usage = WGPUTextureUsage_None;
+        };
+
         WGPUTextureView createView();
-        WGPUTextureView createView(uint32_t base, uint32_t count, uint32_t baseMip, uint32_t mipLevelCount);
-        WGPUTextureView createViewDepthOnly(uint32_t base = 0, uint32_t count = 1);
-        WGPUTextureView createViewDepthStencil(uint32_t base = 0, uint32_t count = 1);
-        WGPUTextureView createViewDepthOnly2(uint32_t base = 0, uint32_t count = 1);
-        WGPUTextureView createViewArray(uint32_t base, uint32_t count);
-        WGPUTextureView createViewCube(uint32_t base, uint32_t count);
+        WGPUTextureView createView(const Texture::ViewDesc& desc);
+
         void writeBaseTexture(const std::filesystem::path& path, uint32_t extent = 1);
         void uploadToGPU(WGPUQueue deviceQueue);
         bool isTransparent();
@@ -80,7 +91,6 @@ class Texture {
         std::filesystem::path mPath;
         WGPUTexture mTexture;
         WGPUTextureView mTextureView = nullptr;
-        WGPUTextureView mArrayTextureView = nullptr;
         WGPUTextureDescriptor mDescriptor;
         std::vector<std::vector<uint8_t>> mBufferData;
         bool mIsTextureAlive = false;  // Indicate whether the texure is still valid on VRAM or not

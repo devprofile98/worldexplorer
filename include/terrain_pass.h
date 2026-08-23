@@ -18,43 +18,6 @@ class Application;
 class Pipeline;
 class Texture;
 
-class TerrainPass : public RenderPass {
-        void createRenderPass(WGPUTextureFormat textureFormat) override;
-
-    public:
-        explicit TerrainPass(Application* app, const std::string& name);
-
-        Pipeline* create(WGPUTextureFormat textureFormat);
-        void executePass();
-        BindingGroup mTexturesBindgroup;
-        Terrain terrain;
-        std::vector<glm::vec3> terrainData = {};
-
-    private:
-        Application* mApp;
-        WGPUBindGroupLayout mTextureBindgroupLayout;
-        std::vector<WGPUBindGroupEntry> mBindingData{4};
-        std::vector<Texture*> mTempTextures;
-        Texture* mGrass;
-        Texture* mRock;
-        Texture* mSand;
-        Texture* mSnow;
-};
-
-// class GUIPass : public RenderPass {
-//         void createRenderPass(WGPUTextureFormat textureFormat) override;
-//
-//     public:
-//         explicit GUIPass(Application* app, const std::string& name);
-//
-//         Pipeline* create(WGPUTextureFormat textureFormat);
-//         void executePass();
-//
-//     private:
-//         Application* mApp;
-//         std::vector<WGPUBindGroupEntry> mBindingData{4};
-// };
-
 class OutlinePass : public RenderPass {
         void createRenderPass(WGPUTextureFormat textureFormat) override;
 

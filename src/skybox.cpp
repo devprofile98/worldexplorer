@@ -182,17 +182,15 @@ SkyBox::SkyBox(Application* app, const std::filesystem::path& cubeTexturePath, s
     mBindingData[1].binding = 1;
     mBindingData[1].sampler = sampler;
 
-    WGPUTextureViewDescriptor texture_view_descriptor = {};
-    texture_view_descriptor.nextInChain = nullptr;
-    texture_view_descriptor.format = WGPUTextureFormat_RGBA8Unorm;
-    texture_view_descriptor.dimension = WGPUTextureViewDimension_Cube;
-    texture_view_descriptor.baseMipLevel = 0;
-    texture_view_descriptor.mipLevelCount = 1;
-    texture_view_descriptor.baseArrayLayer = 0;
-    texture_view_descriptor.arrayLayerCount = 6;
+    WGPUTextureView texture_view =
+        cubeMapTexture->createView(Texture::ViewDesc{.base = 0,
+                                                     .count = 6,
+                                                     .baseMip = 0,
+                                                     .MipLevelCount = 1,
+                                                     .format = WGPUTextureFormat_RGBA8Unorm,
+                                                     .dimension = WGPUTextureViewDimension_Cube});
+    cubeMapTexture->setDefaultTextureView(texture_view);
 
-    // WGPUTextureView texture_view = wgpuTextureCreateView(cubeMapTexture, &texture_view_descriptor);
-    WGPUTextureView texture_view = cubeMapTexture->createViewCube(0, 6);
     mBindingData[2].nextInChain = nullptr;
     mBindingData[2].binding = 2;
     mBindingData[2].textureView = texture_view;

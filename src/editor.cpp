@@ -309,7 +309,6 @@ void GizmoElement::onMouseMove(MouseEvent event) {
             if (std::holds_alternative<BaseModel*>(editor_selected)) {
                 BaseModel* selected_entity = std::get<BaseModel*>(editor_selected);
                 auto& pos = selected_entity->mTransform.getPosition();
-                // auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
                 auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
                 if (new_pos.has_value()) {
                     selected_entity->moveTo(new_pos.value());
@@ -320,7 +319,7 @@ void GizmoElement::onMouseMove(MouseEvent event) {
             } else if (std::holds_alternative<physics::BoxCollider*>(editor_selected)) {
                 physics::BoxCollider* selected_entity = std::get<physics::BoxCollider*>(editor_selected);
                 auto& pos = selected_entity->mCenter;
-                auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
+                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
                 if (new_pos.has_value()) {
                     selected_entity->mCenter = new_pos.value();
                     final_pos = selected_entity->mCenter;
@@ -328,7 +327,7 @@ void GizmoElement::onMouseMove(MouseEvent event) {
             } else if (std::holds_alternative<DebugBox*>(editor_selected)) {
                 DebugBox* selected_entity = std::get<DebugBox*>(editor_selected);
                 auto& pos = selected_entity->center;
-                auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
+                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
                 if (new_pos.has_value()) {
                     selected_entity->center = new_pos.value();
                     final_pos = selected_entity->center;
@@ -337,16 +336,16 @@ void GizmoElement::onMouseMove(MouseEvent event) {
             } else if (std::holds_alternative<Light*>(editor_selected)) {
                 auto* selected_entity = std::get<Light*>(editor_selected);
                 auto& pos = selected_entity->mPosition;
-                auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
+                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
                 if (new_pos.has_value()) {
                     selected_entity->mPosition = glm::vec4(new_pos.value(), 0.0);
                     final_pos = selected_entity->mPosition;
-                    // LightManager::getInstance()->update();
+                    LightManager::getInstance()->update(selected_entity);
                 }
             } else if (std::holds_alternative<SingleInstance>(editor_selected)) {
                 auto ins = std::get<SingleInstance>(editor_selected);
                 auto& pos = ins.instance->mPositions[ins.idx];
-                auto new_pos = processGizmoMove(100, pos, that->getCamera(), move, width, height);
+                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
                 if (new_pos.has_value()) {
                     pos = glm::vec4(new_pos.value(), 0.0);
                     ins.moveTo(pos);
