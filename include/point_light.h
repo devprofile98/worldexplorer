@@ -30,6 +30,9 @@ struct Light {
         float mOuterCutoff;
         float intensity;
         float padding[1];
+
+        void setPosition(const glm::vec3& m);
+        glm::vec3 getPosition();
 };
 
 class LightManager {

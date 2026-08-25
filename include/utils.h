@@ -45,6 +45,8 @@ struct DebugBox {
         LineGroup* debuglines = nullptr;
         void create(LineEngine* lineEngine, const glm::mat4& transformation, const glm::vec3& color);
         void update();
+        void setPosition(const glm::vec3& m);
+        glm::vec3 getPosition();
 
     private:
         LineEngine* mLineEngine = nullptr;
@@ -118,10 +120,10 @@ struct VertexBufferLayout {
 bool intersection(const glm::vec3& ray_origin, const glm::vec3& ray_dir, const glm::vec3& box_min,
                   const glm::vec3& box_max, glm::vec3* intersection_point = nullptr);
 
-using IntersectionRes =
+using SelectableObjects =
     std::variant<std::monostate, BaseModel*, physics::BoxCollider*, DebugBox*, Light*, SingleInstance>;
-IntersectionRes testIntersection(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
-                                 const ModelRegistry::ModelContainer& models, std::vector<DebugBox*>&& debugBoxes);
+SelectableObjects testIntersection(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
+                                   const ModelRegistry::ModelContainer& models, std::vector<DebugBox*>&& debugBoxes);
 BaseModel* testIntersection2(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
                              const std::vector<BaseModel*>& models);
 float rayDotVector(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,

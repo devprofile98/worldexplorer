@@ -2,7 +2,6 @@
 #include "editor.h"
 
 #include <optional>
-#include <random>
 #include <variant>
 
 #include "GLFW/glfw3.h"
@@ -10,7 +9,6 @@
 #include "camera.h"
 #include "glm/ext/vector_float3.hpp"
 #include "glm/geometric.hpp"
-#include "glm/gtx/string_cast.hpp"
 #include "imgui.h"
 #include "input_manager.h"
 #include "instance.h"
@@ -20,6 +18,12 @@
 #include "point_light.h"
 #include "shapes.h"
 #include "utils.h"
+
+template <typename T>
+concept Positionable = requires(T t, const glm::vec3& pos) {
+    { t.getPosition() } -> std::convertible_to<glm::vec3>;
+    { t.setPosition(pos) } -> std::same_as<void>;
+};
 
 static glm::vec3 starting_scale;
 static glm::vec3 starting_pos;
@@ -36,13 +40,9 @@ static bool isPopopOpen = false;
 void EditorIO::onMouseClick(MouseEvent event) {
     auto click = std::get<Click>(event);
 
-    // std::cout << "Click is double clic or not ? " << click.isMouseDoubleClicked << std::endl;
-    // if (click.isMouseDoubleClicked) {
-    // Core::Logger::warn("{}", "not a double click");
     if (click.click == GLFW_MOUSE_BUTTON_MIDDLE) {
         isPopopOpen = true;
     }
-    // }
 }
 
 static bool isAddShapeOpen = false;
@@ -85,6 +85,32 @@ void AddShapeMenu() {
     }
 }
 
+static bool isAddLightOpen = false;
+void AddLightsMenu() {
+    if (isAddLightOpen) {
+        ImGui::OpenPopup("AddLightsMenu");
+        isAddLightOpen = false;
+    }
+
+    if (ImGui::BeginPopup("AddLightsMenu")) {
+        ImGui::Text("Lights");
+        ImGui::Separator();
+        if (ImGui::MenuItem("Point")) {
+            auto new_light_index = LightManager::getInstance()->createPointLight(
+                glm::vec4{0.0, 0.0, 0.0, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0},
+                glm::vec4{1.0, 0.0, 0.0, 1.0}, 1.0, -1.0, 1.8, 1.0, "def_point_l");
+            // mApp->mEditor->mSelectedObject = LightManager::getInstance()->get(new_light_index);
+        }
+        if (ImGui::MenuItem("Spot")) {
+            LightManager::getInstance()->createSpotLight(glm::vec4{0.0, 0.0, 0.0, 1.0}, glm::vec4{0.0, 0.0, -1.0, 1.0},
+                                                         glm::vec4{1.0, 0.0, 0.0, 1.0}, 0.837, 0.709, 0.08, 0.4, 1.0,
+                                                         "def_spot_l");
+        }
+
+        ImGui::EndPopup();
+    }
+}
+
 void Editor::renderEditor() {
     if (isPopopOpen) {
         ImGui::OpenPopup("FloatContext");
@@ -96,21 +122,27 @@ void Editor::renderEditor() {
         ImGui::Separator();
         if (ImGui::MenuItem("Shapes ->")) { /* ... */
             isPopopOpen = false;
+            isAddLightOpen = false;
             ImGui::CloseCurrentPopup();
             isAddShapeOpen = true;
         }
-        if (ImGui::MenuItem("Rename")) { /* ... */
+        if (ImGui::MenuItem("Lights ->")) { /* ... */
+            isPopopOpen = false;
+            isAddShapeOpen = false;
+            ImGui::CloseCurrentPopup();
+            isAddLightOpen = true;
         }
         ImGui::EndPopup();
     }
 
     AddShapeMenu();
+    AddLightsMenu();
 }
 
 void EditorIO::onMouseMove(MouseEvent event) {}
 
 void GizmoElement::setGizmoVisibility(bool visibility) {
-    BaseModel* gizmos[] = {GizmoElement::z, GizmoElement::x, GizmoElement::y};
+    BaseModel* gizmos[] = {GizmoElement::center, GizmoElement::z, GizmoElement::x, GizmoElement::y};
     for (auto& gizmo : gizmos) {
         if (gizmo != nullptr) {
             gizmo->setVisible(visibility);
@@ -148,7 +180,6 @@ BaseModel* GizmoElement::testSelection(Camera& camera, size_t width, size_t heig
 
 void GizmoElement::moveTo(const glm::vec3 position) {
     center->moveTo(position);
-
     x->moveTo(position);
     y->moveTo(position);
     z->moveTo(position);
@@ -205,79 +236,42 @@ glm::vec3 calculateScale(const glm::mat4 viewProj, const glm::vec3& axis, const 
     auto drag_effect = glm::dot(drag_vec, glm::vec2(projected_vec));
     auto drag_len = glm::length(screenMoveVector) / divisionFactor;
     glm::vec3 d{drag_effect * drag_len};
-    // d *= GizmoElement::mKeyModifier == 1 ? glm::vec3{1.0} : axis;
     d *= axis;
     d += glm::vec3{1.0f};
     return d;
 }
 
-// template <typename T>
-std::optional<glm::vec3> processGizmoMove(float scalar, const glm::vec3& pos, Camera& camera, Move& move, size_t width,
-                                          size_t height) {
-    bool happend = false;
-    glm::vec3 move_data;
-    if (GizmoElement::mSelectedPart == GizmoElement::x) {
-        // a hypo YZ wall  orthogonal to axis X to capture moves along X on a plane
-        auto [_, data] = testIntersectionWithBox(camera, width, height, {move.xPos, move.yPos},
-                                                 {-scalar, pos.y, -scalar},     // wall min
-                                                 {scalar, pos.y + 1.0, scalar}  // wall max
-        );
-        move_data = std::move(data);
-        happend = true;
-    } else if (GizmoElement::mSelectedPart == GizmoElement::y) {
-        // a hypo XZ wall  orthogonal to axis Y to capture moves along Y on a plane
-        auto [_, data] = testIntersectionWithBox(camera, width, height, {move.xPos, move.yPos},
-                                                 {pos.x, -scalar, -scalar},   // wall min
-                                                 {pos.x + 1, scalar, scalar}  // wall max
-        );
-        move_data = std::move(data);
-        happend = true;
-    } else if (GizmoElement::mSelectedPart == GizmoElement::z) {
-        // a hypo XY wall  orthogonal to axis Z to capture moves along Z on a plane
-        auto [_, data] = testIntersectionWithBox(camera, width, height, {move.xPos, move.yPos},
-                                                 {-scalar, pos.y, -scalar},     // wall min
-                                                 {scalar, pos.y + 1.0, scalar}  // wall max
-        );
-        move_data = std::move(data);
-        happend = true;
-    }
-    if (happend) {
-        auto& which_gizmo = GizmoElement::mSelectedPart;
-        glm::vec3 new_pos = {
-            which_gizmo == GizmoElement::x ? move_data.x : pos.x,
-            which_gizmo == GizmoElement::y ? move_data.y : pos.y,
-            which_gizmo == GizmoElement::z ? move_data.z : pos.z,
-        };
-        return new_pos;
-    }
-    return std::nullopt;
-}
-
-std::optional<glm::vec3> processGizmoMove2(const glm::vec3& pos, Camera& camera, Move& move
-                                           /*, size_t width,size_t height, KeyboardKey modifier*/) {
-    glm::vec3 movement_vec{};
+std::optional<glm::vec3> processGizmoMove(const glm::vec3& pos, Camera& camera, Move& move) {
     auto& start = GizmoElement::mStartingCoordinate;
     if (starting_touch) {
         starting_touch = false;
         starting_pos = pos;
         starting_coord = {move.xPos, move.yPos};
-        return movement_vec;
+        return glm::vec3{0.0f};
     }
     auto& cam = camera;
     glm::mat4 view_proj = cam.getProjection() * cam.getView();
     glm::vec2 drag_vec = glm::vec2(move.xPos, move.yPos) - start;
 
+    auto axis = glm::vec3{0.0f};
     if (GizmoElement::mSelectedPart == GizmoElement::x) {
-        glm::vec3 factor = calculateScale(view_proj, glm::vec3{1.0, 0.0, 0.0}, drag_vec, 100.0) - 1.0f;
-        movement_vec = factor;
+        axis = glm::vec3{1.0, 0.0, 0.0};
     } else if (GizmoElement::mSelectedPart == GizmoElement::y) {
-        glm::vec3 factor = calculateScale(view_proj, glm::vec3{0.0, 1.0, 0.0}, drag_vec, 100.0) - 1.0f;
-        movement_vec = factor;
+        axis = glm::vec3{0.0, 1.0, 0.0};
     } else if (GizmoElement::mSelectedPart == GizmoElement::z) {
-        glm::vec3 factor = calculateScale(view_proj, glm::vec3{0.0, 0.0, 1.0}, drag_vec, 100.0) - 1.0f;
-        movement_vec = factor;
+        axis = glm::vec3{0.0, 0.0, 1.0};
     }
-    return starting_pos + movement_vec;
+    glm::vec3 factor = calculateScale(view_proj, axis, drag_vec, 100.0) - 1.0f;
+    return starting_pos + factor;
+}
+
+template <typename T>
+constexpr auto& derefIfPointer(T& arg) {
+    if constexpr (std::is_pointer_v<std::decay_t<T>>) {
+        return *arg;
+    } else {
+        return arg;
+    }
 }
 
 void GizmoElement::onMouseMove(MouseEvent event) {
@@ -289,69 +283,40 @@ void GizmoElement::onMouseMove(MouseEvent event) {
 
     auto& editor_selected = that->mEditor->mSelectedObject;
 
+    auto& selected_part = GizmoElement::mSelectedPart;
     // If no Gizmo handle is selected, set the Intersected one as selected gizmo part
     if (!GizmoElement::mIsLocked) {
         if (intersected_gizmo != nullptr) {
-            if (GizmoElement::mSelectedPart != nullptr) {
-                GizmoElement::mSelectedPart->selected(false);
+            if (selected_part != nullptr) {
+                selected_part->selected(false);
             }
-            GizmoElement::mSelectedPart = intersected_gizmo;
-            GizmoElement::mSelectedPart->selected(true);
+            selected_part = intersected_gizmo;
+            selected_part->selected(true);
         } else {
-            if (GizmoElement::mSelectedPart != nullptr) {
-                GizmoElement::mSelectedPart->selected(false);
-                GizmoElement::mSelectedPart = nullptr;
+            if (selected_part != nullptr) {
+                selected_part->selected(false);
+                selected_part = nullptr;
             }
         }
-    } else if (GizmoElement::mSelectedPart != nullptr) {  // If gizmo handle is already selected, start modifying
+    } else if (selected_part != nullptr) {  // If gizmo handle is already selected, start modifying
         if (GizmoElement::mMode == GizmoModeTranslation) {
             glm::vec3 final_pos = glm::vec3(0.0);
-            if (std::holds_alternative<BaseModel*>(editor_selected)) {
-                BaseModel* selected_entity = std::get<BaseModel*>(editor_selected);
-                auto& pos = selected_entity->mTransform.getPosition();
-                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
-                if (new_pos.has_value()) {
-                    selected_entity->moveTo(new_pos.value());
-                    auto [min, max] = selected_entity->getWorldSpaceAABB();
-                    final_pos = (max + min) / glm::vec3{2.0};
-                }
 
-            } else if (std::holds_alternative<physics::BoxCollider*>(editor_selected)) {
-                physics::BoxCollider* selected_entity = std::get<physics::BoxCollider*>(editor_selected);
-                auto& pos = selected_entity->mCenter;
-                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
-                if (new_pos.has_value()) {
-                    selected_entity->mCenter = new_pos.value();
-                    final_pos = selected_entity->mCenter;
-                }
-            } else if (std::holds_alternative<DebugBox*>(editor_selected)) {
-                DebugBox* selected_entity = std::get<DebugBox*>(editor_selected);
-                auto& pos = selected_entity->center;
-                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
-                if (new_pos.has_value()) {
-                    selected_entity->center = new_pos.value();
-                    final_pos = selected_entity->center;
-                    selected_entity->update();
-                }
-            } else if (std::holds_alternative<Light*>(editor_selected)) {
-                auto* selected_entity = std::get<Light*>(editor_selected);
-                auto& pos = selected_entity->mPosition;
-                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
-                if (new_pos.has_value()) {
-                    selected_entity->mPosition = glm::vec4(new_pos.value(), 0.0);
-                    final_pos = selected_entity->mPosition;
-                    LightManager::getInstance()->update(selected_entity);
-                }
-            } else if (std::holds_alternative<SingleInstance>(editor_selected)) {
-                auto ins = std::get<SingleInstance>(editor_selected);
-                auto& pos = ins.instance->mPositions[ins.idx];
-                auto new_pos = processGizmoMove2(pos, that->getCamera(), move);
-                if (new_pos.has_value()) {
-                    pos = glm::vec4(new_pos.value(), 0.0);
-                    ins.moveTo(pos);
-                    final_pos = pos;
-                }
-            }
+            std::visit(
+                [&](auto&& arg) {
+                    using T = std::decay_t<decltype(arg)>;
+
+                    using CheckedType = std::remove_pointer_t<T>;
+                    if constexpr (Positionable<CheckedType>) {
+                        auto& obj = derefIfPointer(arg);
+                        auto new_pos = processGizmoMove(obj.getPosition(), that->getCamera(), move);
+                        if (new_pos.has_value()) {
+                            obj.setPosition(new_pos.value());
+                            final_pos = obj.getPosition();
+                        }
+                    }
+                },
+                editor_selected);
 
             GizmoElement::moveTo(final_pos);
         } else if (GizmoElement::mMode == GizmoModeScale) {
@@ -366,49 +331,38 @@ void GizmoElement::onMouseMove(MouseEvent event) {
                 auto& cam = that->mCamera;
                 glm::mat4 view_proj = cam.getProjection() * cam.getView();
                 glm::vec2 drag_vec = glm::vec2(move.xPos, move.yPos) - start;
+                glm::vec3 scale_axis = glm::vec3{0.0f};
                 // If center handle is selected, we will apply the calculated scale factor by multiplication
                 // s * (xs,ys,zs)
                 if (mSelectedPart == GizmoElement::center) {
                     auto [window_width, window_height] = that->getWindowSize();
 
                     glm::vec3 scale{0.0};
+                    auto diff = abs((float)(move.xPos - start.x) / window_width);
                     if (move.xPos >= start.x) {
-                        auto diff = abs((float)(move.xPos - start.x) / window_width);
                         scale = glm::vec3{1.0f + diff};
                     } else {
-                        auto diff = (float)(std::abs(move.xPos - start.x)) / window_width;
-                        scale = std::max(0.0f, (1.0f - diff)) * starting_scale;
-                        scale = glm::vec3{1.0};
+                        scale = glm::vec3{std::max(0.0f, (1.0f - diff))};
                     }
                     selected_entity->scale(starting_scale * scale);
-                }  // Only the selected axis will be scaled
-                else if (mSelectedPart == GizmoElement::x) {
-                    glm::vec3 factor = calculateScale(view_proj, glm::vec3{1.0, 0.0, 0.0}, drag_vec, 100.0);
-                    auto axis_factor = starting_scale * factor;
-                    if (mKeyModifier == KeyboardKey_LSHIFT) {
-                        axis_factor = glm::vec3{glm::length(starting_scale * factor)};
-                    }
-                    selected_entity->scale(axis_factor);
-
-                } else if (mSelectedPart == GizmoElement::y) {
-                    glm::vec3 factor = calculateScale(view_proj, glm::vec3{0.0, 1.0, 0.0}, drag_vec, 100.0);
-                    auto axis_factor = starting_scale * factor;
-                    if (mKeyModifier == KeyboardKey_LSHIFT) {
-                        axis_factor = glm::vec3{glm::length(starting_scale * factor)};
-                    }
-                    selected_entity->scale(axis_factor);
-                } else if (mSelectedPart == GizmoElement::z) {
-                    glm::vec3 factor = calculateScale(view_proj, glm::vec3{0.0, 0.0, 1.0}, drag_vec, 100.0);
-                    auto axis_factor = starting_scale * factor;
-                    if (mKeyModifier == KeyboardKey_LSHIFT) {
-                        axis_factor = glm::vec3{glm::length(starting_scale * factor)};
-                    }
-                    selected_entity->scale(axis_factor);
+                    return;
                 }
+                // Only the selected axis will be scaled
+                if (mSelectedPart == GizmoElement::x) {
+                    scale_axis = glm::vec3{1.0, 0.0, 0.0};
+                } else if (mSelectedPart == GizmoElement::y) {
+                    scale_axis = glm::vec3{0.0, 1.0, 0.0};
+                } else if (mSelectedPart == GizmoElement::z) {
+                    scale_axis = glm::vec3{0.0, 0.0, 1.0};
+                }
+                glm::vec3 factor = calculateScale(view_proj, scale_axis, drag_vec, 100.0);
+                auto axis_factor = starting_scale * factor;
+                if (mKeyModifier == KeyboardKey_LSHIFT) {
+                    axis_factor = glm::vec3{glm::length(starting_scale * factor)};
+                }
+                selected_entity->scale(axis_factor);
             }
         }
-    } else {
-        std::cout << "last else\n";
     }
 }
 
@@ -489,96 +443,87 @@ struct GizmoModelY : public IModel {
         };
 };
 
-struct BoneModel : public IModel {
-        BoneModel(Application* app) {
-            mModel = new Model{};
-
-            mModel
-                ->load("bone", app, app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "sphere.glb",
-                       app->getObjectBindGroupLayout())
-                .moveTo(glm::vec3{1, 1, 1})
-                .scale(glm::vec3{.01f});
-            // mModel->rotate({90.0f, 0.0, 180.0f}, 0.0f);
-            mModel->uploadToGPU(app);
-            mModel->mTransform.getLocalTransform();
-            mModel->setTransparent(false);
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
-        }
-
-        Model* getModel() override { return mModel; }
-        void onLoad(Application* app, void* params) override {
-            (void)params;
-            (void)app;
-            auto** indicator_bone = static_cast<BaseModel**>(params);
-            *indicator_bone = this->mModel;
-
-            std::vector<glm::vec3> positions;
-            std::vector<glm::vec3> rotations;
-            std::vector<glm::vec3> scales;
-            std::vector<bool> hasPhysics;
-            positions.reserve(5);
-            rotations.reserve(5);
-            scales.reserve(5);
-            hasPhysics.reserve(5);
-
-            for (size_t i = 0; i < 5; i++) {
-                positions.emplace_back(glm::vec3{i, i, i});
-                rotations.emplace_back(glm::vec3{0.0, 0.0, 0.0});
-                scales.emplace_back(glm::vec3{0.9f});
-                hasPhysics.emplace_back(false);
-            }
-
-            auto* ins = new Instance{
-                positions, rotations, scales, hasPhysics, glm::vec4{mModel->min, 1.0f}, glm::vec4{mModel->max, 1.0f},
-                {}};
-
-            wgpuQueueWriteBuffer(app->getRendererResource().queue,
-                                 app->mInstanceManager->getInstancingBuffer().getBuffer(), 0,
-                                 ins->mInstanceBuffer.data(), sizeof(InstanceData) * (ins->mInstanceBuffer.size() - 1));
-
-            mModel->mIndirectDrawArgsBuffer.setLabel(("indirect draw args buffer for bone indicator "))
-                .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect | WGPUBufferUsage_CopySrc |
-                          WGPUBufferUsage_CopyDst)
-                .setSize(sizeof(DrawIndexedIndirectArgs))
-                .setMappedAtCraetion()
-                .create(&app->getRendererResource());
-
-            auto indirect = DrawIndexedIndirectArgs{0, 0, 0, 0, 0};
-            wgpuQueueWriteBuffer(app->getRendererResource().queue, mModel->mIndirectDrawArgsBuffer.getBuffer(), 0,
-                                 &indirect, sizeof(DrawIndexedIndirectArgs));
-
-            for (auto& [mat_id, mesh] : mModel->mFlattenMeshes) {
-                mesh.mIndirectDrawArgsBuffer.setLabel(("indirect_draw_args_mesh_ " + mModel->getName()).c_str())
-                    .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect | WGPUBufferUsage_CopyDst)
-                    .setSize(sizeof(DrawIndexedIndirectArgs))
-                    .setMappedAtCraetion()
-                    .create(&app->getRendererResource());
-
-                std::cout << ")))))))))))) For " << mModel->getName() << &mesh << " Index count is "
-                          << static_cast<uint32_t>(mesh.mIndexData.size()) << std::endl;
-                auto indirect = DrawIndexedIndirectArgs{static_cast<uint32_t>(mesh.mIndexData.size()), 0, 0, 0, 0};
-                wgpuQueueWriteBuffer(app->getRendererResource().queue, mesh.mIndirectDrawArgsBuffer.getBuffer(), 0,
-                                     &indirect, sizeof(DrawIndexedIndirectArgs));
-            }
-
-            // this needs to be elevated above the buffer update call for instance manager insatnce buffer
-            //
-            mModel->setInstanced(ins);
-
-            mModel->instance->mOffsetID = app->mInstanceManager->getNewId();
-            mModel->mTransform.mObjectInfo.instanceOffsetId = mModel->instance->mOffsetID;
-
-            // wgpuQueueWriteBuffer(app->getRendererResource().queue,
-            //                      app->mInstanceManager->getInstancingBuffer().getBuffer(),
-            //                      (InstanceManager::MAX_INSTANCE_COUNT * ins->mOffsetID) * sizeof(InstanceData),
-            //                      ins->mInstanceBuffer.data(), sizeof(InstanceData) *
-            //                      (ins->mInstanceBuffer.size()));
-            std::cout << "--------------------Barrier reached ----------------- for tree"
-                      << mModel->instance->getInstanceCount() << '\n';
-        };
-};
-
-;
+// struct BoneModel : public IModel {
+//         BoneModel(Application* app) {
+//             mModel = new Model{};
+//
+//             mModel
+//                 ->load("bone", app, app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "sphere.glb",
+//                        app->getObjectBindGroupLayout())
+//                 .moveTo(glm::vec3{1, 1, 1})
+//                 .scale(glm::vec3{.01f});
+//             // mModel->rotate({90.0f, 0.0, 180.0f}, 0.0f);
+//             mModel->uploadToGPU(app);
+//             mModel->mTransform.getLocalTransform();
+//             mModel->setTransparent(false);
+//             mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+//         }
+//
+//         Model* getModel() override { return mModel; }
+//         void onLoad(Application* app, void* params) override {
+//             (void)params;
+//             (void)app;
+//             auto** indicator_bone = static_cast<BaseModel**>(params);
+//             *indicator_bone = this->mModel;
+//
+//             std::vector<glm::vec3> positions;
+//             std::vector<glm::vec3> rotations;
+//             std::vector<glm::vec3> scales;
+//             std::vector<bool> hasPhysics;
+//             positions.reserve(5);
+//             rotations.reserve(5);
+//             scales.reserve(5);
+//             hasPhysics.reserve(5);
+//
+//             for (size_t i = 0; i < 5; i++) {
+//                 positions.emplace_back(glm::vec3{i, i, i});
+//                 rotations.emplace_back(glm::vec3{0.0, 0.0, 0.0});
+//                 scales.emplace_back(glm::vec3{0.9f});
+//                 hasPhysics.emplace_back(false);
+//             }
+//
+//             auto* ins = new Instance{
+//                 positions, rotations, scales, hasPhysics, glm::vec4{mModel->min, 1.0f}, glm::vec4{mModel->max, 1.0f},
+//                 {}};
+//
+//             wgpuQueueWriteBuffer(app->getRendererResource().queue,
+//                                  app->mInstanceManager->getInstancingBuffer().getBuffer(), 0,
+//                                  ins->mInstanceBuffer.data(), sizeof(InstanceData) * (ins->mInstanceBuffer.size() -
+//                                  1));
+//
+//             mModel->mIndirectDrawArgsBuffer.setLabel(("indirect draw args buffer for bone indicator "))
+//                 .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect | WGPUBufferUsage_CopySrc |
+//                           WGPUBufferUsage_CopyDst)
+//                 .setSize(sizeof(DrawIndexedIndirectArgs))
+//                 .setMappedAtCraetion()
+//                 .create(&app->getRendererResource());
+//
+//             auto indirect = DrawIndexedIndirectArgs{0, 0, 0, 0, 0};
+//             wgpuQueueWriteBuffer(app->getRendererResource().queue, mModel->mIndirectDrawArgsBuffer.getBuffer(), 0,
+//                                  &indirect, sizeof(DrawIndexedIndirectArgs));
+//
+//             for (auto& [mat_id, mesh] : mModel->mFlattenMeshes) {
+//                 mesh.mIndirectDrawArgsBuffer.setLabel(("indirect_draw_args_mesh_ " + mModel->getName()).c_str())
+//                     .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect | WGPUBufferUsage_CopyDst)
+//                     .setSize(sizeof(DrawIndexedIndirectArgs))
+//                     .setMappedAtCraetion()
+//                     .create(&app->getRendererResource());
+//
+//                 std::cout << ")))))))))))) For " << mModel->getName() << &mesh << " Index count is "
+//                           << static_cast<uint32_t>(mesh.mIndexData.size()) << std::endl;
+//                 auto indirect = DrawIndexedIndirectArgs{static_cast<uint32_t>(mesh.mIndexData.size()), 0, 0, 0, 0};
+//                 wgpuQueueWriteBuffer(app->getRendererResource().queue, mesh.mIndirectDrawArgsBuffer.getBuffer(), 0,
+//                                      &indirect, sizeof(DrawIndexedIndirectArgs));
+//             }
+//
+//             // this needs to be elevated above the buffer update call for instance manager insatnce buffer
+//             //
+//             mModel->setInstanced(ins);
+//
+//             mModel->instance->mOffsetID = app->mInstanceManager->getNewId();
+//             mModel->mTransform.mObjectInfo.instanceOffsetId = mModel->instance->mOffsetID;
+//         };
+// };
 
 struct GizmoModelX : public IModel {
         GizmoModelX(Application* app) {
@@ -589,8 +534,8 @@ struct GizmoModelX : public IModel {
                        app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "gizmo" / "newgiz" / "gizmo_x2.glb",
                        app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{-6.883, 3.048, -1.709})
-                .scale(glm::vec3{0.1f});
-            mModel->rotate({0.0f, 0.0, 00.0f}, 0.0f);
+                .scale(glm::vec3{0.1f})
+                .rotate({0.0f, 0.0, 00.0f}, 0.0f);
             mModel->uploadToGPU(app);
             mModel->mTransform.getLocalTransform();
             mModel->setTransparent(false);
@@ -626,9 +571,8 @@ struct GizmoModelCenter : public IModel {
                        app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "gizmo" / "newgiz" / "gizmo_center.glb",
                        app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{-6.883, 3.048, -1.709})
-                .scale(glm::vec3{0.01f});
-            mModel->rotate({0.0f, 90.0, 0.0f}, 0.0f);
-            // mModel->rotate({90.0f, 0.0, 180.0f}, 0.0f);
+                .scale(glm::vec3{0.01f})
+                .rotate({0.0f, 90.0, 0.0f}, 0.0f);
             mModel->uploadToGPU(app);
             mModel->mTransform.getLocalTransform();
             mModel->setTransparent(false);
@@ -660,22 +604,13 @@ REGISTER_MODEL("gizmo", GizmoModel, Visibility_Editor, &GizmoElement::z);
 REGISTER_MODEL("gizmo_x", GizmoModelX, Visibility_Editor, &GizmoElement::x);
 REGISTER_MODEL("gizmo_y", GizmoModelY, Visibility_Editor, &GizmoElement::y);
 REGISTER_MODEL("gizmo_center", GizmoModelCenter, Visibility_Editor, &GizmoElement::center);
-// REGISTER_MODEL("bone", BoneModel, Visibility_Editor, &Editor::BoneIndicator);
 
 Editor::Editor(Application* app) : mApp(app) {
     GizmoElement::setGizmoVisibility(false);
-    // GizmoElement::setGizmoModel(GizmoModeTranslation);
 
     boneDebugLines = mApp->mLineEngine->create(generateBox(), glm::mat4{1.0}, {0.9, 0.1, 0.1}).updateVisibility(false);
     boneDebugLinesGreen =
         mApp->mLineEngine->create(generateBox(), glm::mat4{1.0}, {0.0, 0.9, 0.1}).updateVisibility(false);
-}
-
-void Editor::showBoneAt(const glm::mat4& transformation) {
-    auto [trans, scale, rot] = decomposeTransformation(transformation);
-    BoneIndicator->moveTo(trans);
-    // BoneIndicator->scale(scale);
-    BoneIndicator->rotate(rot);
 }
 
 Screen::Screen() {}
@@ -714,35 +649,19 @@ void Screen::onMouseMove(MouseEvent event) {
 
     auto [window_width, window_height] = mApp->getWindowSize();
     if (move.yPos <= 0) {
-        // x = move.xPos;
-        // y = window_height - 1;
         input.setCursorPosition(move.window, move.xPos, window_height - 1);
         camera.updateCursor(move.xPos, window_height - 1);
     } else if (move.yPos > window_height - 20) {
-        // x = move.xPos;
-        // y = 1;
         input.setCursorPosition(move.window, move.xPos, 1);
         camera.updateCursor(move.xPos, 1);
-    } else {
-        // y = move.yPos;
-        // x = move.xPos;
     }
     if (move.xPos <= 0) {
-        // x = window_width - 1;
-        // y = move.yPos;
         input.setCursorPosition(move.window, window_width - 1, move.yPos);
         camera.updateCursor(window_width - 1, move.yPos);
     } else if (move.xPos >= window_width - 1) {
-        // x = 1;
-        // y = move.yPos;
         input.setCursorPosition(move.window, 1, move.yPos);
         camera.updateCursor(1, move.yPos);
-    } else {
-        // y = move.yPos;
-        // x = move.xPos;
     }
-    // input.setCursorPosition(move.window, x, y);
-    // camera.updateCursor(x, y);
 }
 
 void Screen::onMouseClick(MouseEvent event) {
@@ -770,6 +689,7 @@ void Screen::onMouseClick(MouseEvent event) {
             auto intersected_model = testIntersection(
                 mApp->getCamera(), w_width, w_height, {xpos, ypos},
                 ModelRegistry::instance().getLoadedModel(ModelVisibility::Visibility_User), {&mApp->debugbox});
+
             if (!std::holds_alternative<std::monostate>(intersected_model)) {
                 if (std::holds_alternative<BaseModel*>(intersected_model)) {
                     if (mApp->mSelectedModel) {
@@ -777,14 +697,8 @@ void Screen::onMouseClick(MouseEvent event) {
                     }
                     mApp->mSelectedModel = std::get<BaseModel*>(intersected_model);
                     mApp->mSelectedModel->selected(true);
-                    mApp->mEditor->mSelectedObject = mApp->mSelectedModel;
-                } else if (std::holds_alternative<DebugBox*>(intersected_model)) {
-                    mApp->mEditor->mSelectedObject = std::get<DebugBox*>(intersected_model);
-                } else if (std::holds_alternative<Light*>(intersected_model)) {
-                    mApp->mEditor->mSelectedObject = std::get<Light*>(intersected_model);
-                } else if (std::holds_alternative<SingleInstance>(intersected_model)) {
-                    mApp->mEditor->mSelectedObject = std::get<SingleInstance>(intersected_model);
                 }
+                mApp->mEditor->mSelectedObject = intersected_model;
                 auto& editor_selected = mApp->mEditor->mSelectedObject;
 
                 if (std::holds_alternative<BaseModel*>(editor_selected)) {
@@ -810,20 +724,6 @@ void Screen::onMouseClick(MouseEvent event) {
             }
         }
     } else if (click.click == GLFW_MOUSE_BUTTON_RIGHT) {
-        // if (click.isMouseDoubleClicked) {
-        //     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Right)) {
-        //         ImGui::OpenPopup("MyContextMenu");
-        //     }
-        //
-        //     if (ImGui::BeginPopup("MyContextMenu")) {
-        //         ImGui::Text("Options");
-        //         ImGui::Separator();
-        //         if (ImGui::MenuItem("Delete")) { /* ... */
-        //         }
-        //         if (ImGui::MenuItem("Rename")) { /* ... */
-        //         }
-        //         ImGui::EndPopup();
-        //     }
         switch (click.action) {
             case GLFW_PRESS: {
                 drag_state.active = true;
@@ -833,10 +733,6 @@ void Screen::onMouseClick(MouseEvent event) {
             case GLFW_RELEASE: {
                 drag_state.active = false;
                 drag_state.firstMouse = false;
-                /*if (mSelectedModel != nullptr) {*/
-                /*    mSelectedModel->selected(false);*/
-                /*    mSelectedModel = nullptr;*/
-                /*}*/
                 break;
             }
         }

@@ -426,21 +426,10 @@ void prepareJolt() {
 }
 
 std::pair<glm::vec3, glm::quat> getPositionAndRotationyId(BodyID id) {
-    // TRS getTRSById(BodyID id) {
     BodyInterface& bodyInterface = physicsSystem.GetBodyInterface();
     RMat44 boxTransform = bodyInterface.GetCenterOfMassTransform(id);
     RVec3 position = boxTransform.GetTranslation();
     Quat rotation = boxTransform.GetQuaternion();
-    // auto y = rotation.GetY();
-    // rotation.SetY(rotation.GetZ());
-    // // negative sign is CRITICAL to sync the physical world with the renderer world
-    // rotation.SetZ(-y);
-    //
-    // glm::quat glm_rot;
-    // glm_rot.x = rotation.GetX();
-    // glm_rot.y = rotation.GetY();
-    // glm_rot.z = rotation.GetZ();
-    // glm_rot.w = rotation.GetW();
     return {toGLM(position), fromJolt(rotation)};
 }
 
@@ -483,6 +472,14 @@ glm::mat4 BoxCollider::getTransformation() const {
     return glm::translate(glm::mat4{1.0}, pos) * glm::toMat4(rot) *
            glm::scale(glm::mat4{1.0}, mHalfExtent * glm::vec3{2.0});
 }
+
+void BoxCollider::setPosition(const glm::vec3& m) {
+    std::cout << "gizmo locked on a box collider\n";
+    mCenter = m;
+    mPhysicComponent->mDebugLines->updateTransformation(glm::translate(glm::mat4{1.0f}, mCenter));
+}
+
+glm::vec3 BoxCollider::getPosition() { return mCenter; }
 
 LineGroup* BoxCollider::getDebugLines() {
     if (mPhysicComponent != nullptr && mPhysicComponent->mDebugLines.has_value()) {

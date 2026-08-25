@@ -110,6 +110,10 @@ Transformable& SingleInstance::moveTo(const glm::vec3& to) {
     return *this;
 }
 
+void SingleInstance::setPosition(const glm::vec3& m) { moveTo(m); }
+
+glm::vec3 SingleInstance::getPosition() { return instance->mPositions[idx]; }
+
 Transformable& SingleInstance::rotate(const glm::vec3& to) {
     auto& ins_rot = instance->mRotation[idx];
     ins_rot = to;

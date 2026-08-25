@@ -164,6 +164,11 @@ class BaseModel : public Drawable, public AABB, public DebugUI {
         void setInstanced(Instance* instance);
         void setVisible(bool visibility = true);
         bool getVisible() const;
+
+        // standard API ot be used
+        void setPosition(const glm::vec3& m);
+        glm::vec3 getPosition();
+
         void selected(bool selected = false);
         bool isSelected() const;
         std::pair<glm::vec3, glm::vec3> getWorldMin();

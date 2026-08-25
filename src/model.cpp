@@ -572,6 +572,9 @@ BaseModel& BaseModel::moveTo(const glm::vec3& moveVec) {
     return *this;
 }
 
+void BaseModel::setPosition(const glm::vec3& m) { moveTo(m); }
+glm::vec3 BaseModel::getPosition() { return mTransform.getPosition(); }
+
 Model& Model::uploadToGPU(Application* app) {
     for (auto& [_mat_id, mesh] : mFlattenMeshes) {
         // std::cout << getName() << " mesh has " << mesh.mVertexData.size() << '\n';

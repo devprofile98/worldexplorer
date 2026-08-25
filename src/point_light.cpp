@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <format>
 
 #include "glm/ext/matrix_transform.hpp"
 #include "glm/gtx/quaternion.hpp"
@@ -13,10 +12,16 @@
 
 #include "application.h"
 #include "glm/fwd.hpp"
-#include "glm/gtx/string_cast.hpp"
 #include "rendererResource.h"
 #include "shapes.h"
 #include "utils.h"
+
+void Light::setPosition(const glm::vec3& m) {
+    mPosition = glm::vec4(m, 0.0f);
+    LightManager::getInstance()->update(this);
+}
+
+glm::vec3 Light::getPosition() { return glm::vec3{mPosition}; }
 
 LightManager::LightManager(Application* app) {
     mApp = app;

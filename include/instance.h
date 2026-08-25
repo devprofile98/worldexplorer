@@ -44,6 +44,8 @@ struct SingleInstance : public Transformable {
         Instance* instance;  // this should be valid always
         Transformable& moveTo(const glm::vec3& to) override;
         Transformable& rotate(const glm::vec3& to) override;
+        void setPosition(const glm::vec3& m);
+        glm::vec3 getPosition();
 };
 
 class Instance {

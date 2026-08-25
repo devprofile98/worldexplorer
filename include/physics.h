@@ -94,6 +94,8 @@ class BoxCollider {
         LineGroup* getDebugLines();
         std::shared_ptr<PhysicsComponent> getPhysicsComponent();
         glm::mat4 getTransformation() const;
+        void setPosition(const glm::vec3& m);
+        glm::vec3 getPosition();
 
     private:
         std::shared_ptr<PhysicsComponent> mPhysicComponent;

@@ -705,15 +705,15 @@ glm::vec3 worldToClip(const glm::mat4& viewproj, const glm::vec3& vector) {
     return glm::normalize(glm::vec3(std::move(clipspace)));
 }
 
-IntersectionRes testIntersection(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
-                                 const ModelRegistry::ModelContainer& models, std::vector<DebugBox*>&& debugBoxes) {
+SelectableObjects testIntersection(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
+                                   const ModelRegistry::ModelContainer& models, std::vector<DebugBox*>&& debugBoxes) {
     const glm::vec4 clip_coords = toClipSpace(width, height, mouseCoord);
     glm::vec4 eyecoord = glm::inverse(camera.getProjection()) * clip_coords;
     eyecoord = glm::vec4{eyecoord.x, eyecoord.y, -1.0f, 0.0f};
 
     auto ray_origin = camera.getPos();
 
-    using HitResult = std::pair<IntersectionRes, glm::vec3>;
+    using HitResult = std::pair<SelectableObjects, glm::vec3>;
     std::vector<HitResult> hits;
 
     auto worldray = glm::normalize(glm::inverse(camera.getView()) * eyecoord);
@@ -1081,6 +1081,10 @@ void DebugBox::update() {
     debuglines->updateTransformation(glm::translate(glm::mat4{1.0}, center) *
                                      glm::scale(glm::mat4{1.0}, halfExtent * glm::vec3{2.0}));
 }
+
+void DebugBox::setPosition(const glm::vec3& m) { center = m; }
+
+glm::vec3 DebugBox::getPosition() { return center; }
 
 void loadTextureFromFilesystem(Application* app) {
     static nfdu8char_t* output;
