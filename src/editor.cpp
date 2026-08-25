@@ -2,6 +2,7 @@
 #include "editor.h"
 
 #include <optional>
+#include <utility>
 #include <variant>
 
 #include "GLFW/glfw3.h"
@@ -42,11 +43,19 @@ void EditorIO::onMouseClick(MouseEvent event) {
 
     if (click.click == GLFW_MOUSE_BUTTON_MIDDLE) {
         isPopopOpen = true;
+        mLastClickCoord = {click.xPos, click.yPos};
     }
 }
 
 static bool isAddShapeOpen = false;
-void AddShapeMenu() {
+void AddShapeMenu(Application* app, std::pair<size_t, size_t> clickCoords) {
+    auto [width, height] = app->getWindowSize();
+    auto ray = screenCoordToCameraRay(app->getCamera(), width, height, clickCoords);
+    auto final_pos = app->getCamera().getPos() + ray * 3.0f;
+
+    // app->mEditor->mSelectedObject = newlight;
+    // GizmoElement::moveTo(final_pos);
+
     if (isAddShapeOpen) {
         ImGui::OpenPopup("AddShapeMenu");
         isAddShapeOpen = false;
@@ -56,16 +65,20 @@ void AddShapeMenu() {
         ImGui::Text("Shapes");
         ImGui::Separator();
         if (ImGui::MenuItem("Plane")) {
-            ModelRegistry::instance().registerModel("my_plane", [](Application* app) -> LoadModelResult {
+            ModelRegistry::instance().registerModel("my_plane", [final_pos](Application* app) -> LoadModelResult {
                 PlaneLoader model = PlaneLoader{app};
                 model.onLoad(app, nullptr);
+                app->mEditor->mSelectedObject = model.getModel();
+                model.getModel()->moveTo(final_pos);
                 return {model.getModel(), Visibility_User};
             });
         }
         if (ImGui::MenuItem("Cube")) {
-            ModelRegistry::instance().registerModel("cube my", [](Application* app) -> LoadModelResult {
+            ModelRegistry::instance().registerModel("cube my", [final_pos](Application* app) -> LoadModelResult {
                 CubeLoader model = CubeLoader{app};
                 model.onLoad(app, nullptr);
+                app->mEditor->mSelectedObject = model.getModel();
+                model.getModel()->moveTo(final_pos);
                 return {model.getModel(), Visibility_User};
             });
         }
@@ -74,9 +87,11 @@ void AddShapeMenu() {
         if (ImGui::MenuItem("Stairs")) {
         }
         if (ImGui::MenuItem("Cylinder")) {
-            ModelRegistry::instance().registerModel("my_cylinder", [](Application* app) -> LoadModelResult {
+            ModelRegistry::instance().registerModel("my_cylinder", [final_pos](Application* app) -> LoadModelResult {
                 CylinderLoader model = CylinderLoader{app};
                 model.onLoad(app, nullptr);
+                app->mEditor->mSelectedObject = model.getModel();
+                model.getModel()->moveTo(final_pos);
                 return {model.getModel(), Visibility_User};
             });
         }
@@ -86,7 +101,7 @@ void AddShapeMenu() {
 }
 
 static bool isAddLightOpen = false;
-void AddLightsMenu() {
+void AddLightsMenu(Application* app, std::pair<size_t, size_t> clickCoords) {
     if (isAddLightOpen) {
         ImGui::OpenPopup("AddLightsMenu");
         isAddLightOpen = false;
@@ -96,15 +111,25 @@ void AddLightsMenu() {
         ImGui::Text("Lights");
         ImGui::Separator();
         if (ImGui::MenuItem("Point")) {
+            auto [width, height] = app->getWindowSize();
+            auto ray = screenCoordToCameraRay(app->getCamera(), width, height, clickCoords);
+            auto final_pos = app->getCamera().getPos() + ray * 3.0f;
             auto new_light_index = LightManager::getInstance()->createPointLight(
-                glm::vec4{0.0, 0.0, 0.0, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0},
+                glm::vec4{final_pos, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0},
                 glm::vec4{1.0, 0.0, 0.0, 1.0}, 1.0, -1.0, 1.8, 1.0, "def_point_l");
-            // mApp->mEditor->mSelectedObject = LightManager::getInstance()->get(new_light_index);
+            auto* newlight = LightManager::getInstance()->get(new_light_index);
+            app->mEditor->mSelectedObject = newlight;
+            std::cout << "the selected light is " << newlight << " " << new_light_index << std::endl;
+            GizmoElement::moveTo(final_pos);
         }
         if (ImGui::MenuItem("Spot")) {
-            LightManager::getInstance()->createSpotLight(glm::vec4{0.0, 0.0, 0.0, 1.0}, glm::vec4{0.0, 0.0, -1.0, 1.0},
-                                                         glm::vec4{1.0, 0.0, 0.0, 1.0}, 0.837, 0.709, 0.08, 0.4, 1.0,
-                                                         "def_spot_l");
+            auto [width, height] = app->getWindowSize();
+            auto ray = screenCoordToCameraRay(app->getCamera(), width, height, clickCoords);
+            auto final_pos = app->getCamera().getPos() + ray * 3.0f;
+            auto new_light_index = LightManager::getInstance()->createSpotLight(
+                glm::vec4{final_pos, 1.0}, glm::vec4{0.0, 0.0, -1.0, 1.0}, glm::vec4{1.0, 0.0, 0.0, 1.0}, 0.837, 0.709,
+                0.08, 0.4, 1.0, "def_spot_l");
+            app->mEditor->mSelectedObject = LightManager::getInstance()->get(new_light_index);
         }
 
         ImGui::EndPopup();
@@ -135,13 +160,14 @@ void Editor::renderEditor() {
         ImGui::EndPopup();
     }
 
-    AddShapeMenu();
-    AddLightsMenu();
+    AddShapeMenu(mApp, editorIO.mLastClickCoord);
+    AddLightsMenu(mApp, editorIO.mLastClickCoord);
 }
 
 void EditorIO::onMouseMove(MouseEvent event) {}
 
 void GizmoElement::setGizmoVisibility(bool visibility) {
+    mVisibility = visibility;
     BaseModel* gizmos[] = {GizmoElement::center, GizmoElement::z, GizmoElement::x, GizmoElement::y};
     for (auto& gizmo : gizmos) {
         if (gizmo != nullptr) {
@@ -179,6 +205,9 @@ BaseModel* GizmoElement::testSelection(Camera& camera, size_t width, size_t heig
 }
 
 void GizmoElement::moveTo(const glm::vec3 position) {
+    if (!mVisibility) {
+        setGizmoVisibility(true);
+    }
     center->moveTo(position);
     x->moveTo(position);
     y->moveTo(position);

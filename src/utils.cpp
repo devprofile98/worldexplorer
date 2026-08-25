@@ -806,6 +806,18 @@ std::pair<bool, glm::vec3> testIntersectionWithBox(Camera& camera, size_t width,
     return {res, data};
 }
 
+glm::vec3 screenCoordToCameraRay(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord) {
+    const glm::vec4 clip_coords = toClipSpace(width, height, mouseCoord);
+    glm::vec4 eyecoord = glm::inverse(camera.getProjection()) * clip_coords;
+    eyecoord = glm::vec4{eyecoord.x, eyecoord.y, -1.0f, 0.0f};
+
+    auto ray_origin = camera.getPos();
+
+    glm::vec4 worldray = glm::inverse(camera.getView()) * eyecoord;
+    auto normalized = glm::normalize(worldray);
+    return normalized;
+}
+
 BaseModel* testIntersection2(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
                              const std::vector<BaseModel*>& models) {
     const glm::vec4 clip_coords = toClipSpace(width, height, mouseCoord);

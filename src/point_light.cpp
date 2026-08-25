@@ -46,18 +46,17 @@ Buffer& LightManager::getCountBuffer() { return mLightCountBuffer; }
 
 size_t LightManager::createPointLight(glm::vec4 pos, glm::vec4 amb, glm::vec4 diff, glm::vec4 spec, float cons,
                                       float lin, float quad, float intensity, const char* name) {
-    Light light;
-    light.mPosition = pos;
-    light.mAmbient = amb;
-    light.mDiffuse = diff;
-    light.mSpecular = spec;
-    light.mConstant = cons;
-    light.mLinear = lin;
-    light.mQuadratic = quad;
-    light.intensity = intensity;
-    light.type = POINT;
+    Light light{.mPosition = pos,
+                .mAmbient = amb,
+                .mDiffuse = diff,
+                .mSpecular = spec,
+                .mConstant = cons,
+                .mLinear = lin,
+                .mQuadratic = quad,
+                .type = POINT,
+                .intensity = intensity};
 
-    auto ret_idx = mLights.size();
+    const auto ret_idx = mLights.size();
     mLights.emplace_back(std::move(light));
     mLightsNames.push_back(name);
 
@@ -68,18 +67,30 @@ size_t LightManager::createPointLight(glm::vec4 pos, glm::vec4 amb, glm::vec4 di
 size_t LightManager::createSpotLight(glm::vec4 pos, glm::vec4 direction, glm::vec4 diff, float cutoff,
                                      float outerCutoff, float linear, float quadratic, float intensity,
                                      const char* name) {
-    Light light;
-    light.mPosition = pos;
-    light.mDirection = direction;
-    light.mDiffuse = diff;
-    light.mAmbient = diff;
-    light.mInnerCutoff = cutoff;
-    light.mOuterCutoff = outerCutoff;
-    light.type = SPOT;
-    light.mConstant = 1.0;
-    light.mLinear = linear;
-    light.intensity = intensity;
-    light.mQuadratic = quadratic;
+    Light light{
+        .mPosition = pos,
+        .mDirection = direction,
+        .mAmbient = diff,
+        .mDiffuse = diff,
+        .mConstant = 1.0,
+        .mLinear = linear,
+        .mQuadratic = quadratic,
+        .type = SPOT,
+        .mInnerCutoff = cutoff,
+        .mOuterCutoff = outerCutoff,
+
+    };
+    // light.mPosition = pos;
+    // light.mDirection = direction;
+    // light.mDiffuse = diff;
+    // light.mAmbient = diff;
+    // light.mInnerCutoff = cutoff;
+    // light.mOuterCutoff = outerCutoff;
+    // light.type = SPOT;
+    // light.mConstant = 1.0;
+    // light.mLinear = linear;
+    // light.intensity = intensity;
+    // light.mQuadratic = quadratic;
 
     auto ret_idx = mLights.size();
     mLights.emplace_back(std::move(light));

@@ -40,6 +40,7 @@ struct GizmoElement : public MouseMoveListener, public MouseButtonListener {
         static inline KeyboardKey mKeyModifier = KeyboardKey_NONE;
 
         static inline bool mIsLocked = false;
+        static inline bool mVisibility = false;
         static inline GizmoMode mMode = GizmoModeTranslation;
         static BaseModel* testSelection(Camera& camera, size_t width, size_t height,
                                         std::pair<size_t, size_t> mouseCoord);
@@ -54,6 +55,7 @@ struct GizmoElement : public MouseMoveListener, public MouseButtonListener {
 struct EditorIO : public MouseMoveListener, public MouseButtonListener {
         void onMouseMove(MouseEvent event) override;
         void onMouseClick(MouseEvent event) override;
+        std::pair<size_t, size_t> mLastClickCoord{0, 0};
 };
 
 struct Editor {

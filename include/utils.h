@@ -122,10 +122,15 @@ bool intersection(const glm::vec3& ray_origin, const glm::vec3& ray_dir, const g
 
 using SelectableObjects =
     std::variant<std::monostate, BaseModel*, physics::BoxCollider*, DebugBox*, Light*, SingleInstance>;
+
+glm::vec3 screenCoordToCameraRay(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord);
+
 SelectableObjects testIntersection(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
                                    const ModelRegistry::ModelContainer& models, std::vector<DebugBox*>&& debugBoxes);
+
 BaseModel* testIntersection2(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
                              const std::vector<BaseModel*>& models);
+
 float rayDotVector(Camera& camera, size_t width, size_t height, std::pair<size_t, size_t> mouseCoord,
                    const glm::vec3& vec);
 
