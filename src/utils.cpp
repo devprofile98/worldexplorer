@@ -959,7 +959,7 @@ std::vector<glm::vec4> generateCapsule(float halfHeight, float factor, uint8_t n
             auto phi = seg * (std::numbers::pi) / numLongSegments;
             float x = glm::sin(phi) * glm::cos(theta) * factor;
             float y = glm::sin(phi) * glm::sin(theta) * factor;
-            float z = glm::cos(phi) * factor;
+            float z = glm::cos(phi) * factor / 2.0;
             if (phi > glm::radians(90.0f)) {
                 meridians.emplace_back(x, y, z - halfHeight);
             } else {

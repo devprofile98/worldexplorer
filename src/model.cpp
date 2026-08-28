@@ -1605,6 +1605,11 @@ std::pair<glm::vec3, glm::vec3> BaseModel::getPhysicsAABB() {
     return {physMin, physMax};
 }
 
+glm::vec3 BaseModel::getWorldSpaceAABBCenter() {
+    auto [min, max] = getWorldSpaceAABB();
+    return (min + max) / 2.0f;
+}
+
 std::pair<glm::vec3, glm::vec3> BaseModel::getWorldMin() {
     auto min = getGlobalTransform() * glm::vec4(this->min, 1.0);
     auto max = getGlobalTransform() * glm::vec4(this->max, 1.0);

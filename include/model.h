@@ -174,6 +174,7 @@ class BaseModel : public Drawable, public AABB, public DebugUI {
         std::pair<glm::vec3, glm::vec3> getWorldMin();
         std::pair<glm::vec3, glm::vec3> getWorldSpaceAABB();
         std::pair<glm::vec3, glm::vec3> getPhysicsAABB();
+        glm::vec3 getWorldSpaceAABBCenter();
         virtual void getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh);
         virtual Pipeline* getPipeline(Application* app);
 

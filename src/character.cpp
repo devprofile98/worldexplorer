@@ -1267,8 +1267,9 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
 
             stateBit = 0;
 
-            capsuledebuglines.updateTransformation(glm::translate(glm::mat4{1.0}, model->mTransform.getPosition()) *
-                                                   glm::scale(glm::mat4{1.0}, glm::vec3{1.0f}));
+            capsuledebuglines.updateTransformation(glm::translate(
+                glm::mat4{1.0}, model->getWorldSpaceAABBCenter()));  //*
+                                                                     // glm::scale(glm::mat4{1.0}, glm::vec3{1.0f}));
             capsuledebuglines.updateVisibility(true);
         }
 
@@ -1279,11 +1280,11 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
 
             footstep = {PawnBehaviour::app->getAudioEngine(), "footstep"};
 
-            physicalCharacter = physics::createCharacter(physics::createCapsuleShape(0.4f / 5.0, 0.130f / 1.0),
-                                                         {0.0, 0.0, 2}, reinterpret_cast<JPH::uint64>(model));
+            physicalCharacter = physics::createCharacter(physics::createCapsuleShape(0.4f, 0.130f), {0.0, 0.0, 2},
+                                                         reinterpret_cast<JPH::uint64>(model));
             capsuledebuglines =
                 PawnBehaviour::app->mLineEngine
-                    ->create(generateCapsule(0.4f / 5.0, 0.130f / 1.0), glm::mat4{0.0}, glm::vec3{0.5, 0.5, 0.0})
+                    ->create(generateCapsule(0.4f / 2.0f, 0.130f / 2.0f), glm::mat4{0.0}, glm::vec3{0.5, 0.5, 0.0})
                     .updateVisibility(false);
 
             static auto listener = new MyCharacterContactListener{};

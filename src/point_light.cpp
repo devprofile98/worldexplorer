@@ -67,30 +67,17 @@ size_t LightManager::createPointLight(glm::vec4 pos, glm::vec4 amb, glm::vec4 di
 size_t LightManager::createSpotLight(glm::vec4 pos, glm::vec4 direction, glm::vec4 diff, float cutoff,
                                      float outerCutoff, float linear, float quadratic, float intensity,
                                      const char* name) {
-    Light light{
-        .mPosition = pos,
-        .mDirection = direction,
-        .mAmbient = diff,
-        .mDiffuse = diff,
-        .mConstant = 1.0,
-        .mLinear = linear,
-        .mQuadratic = quadratic,
-        .type = SPOT,
-        .mInnerCutoff = cutoff,
-        .mOuterCutoff = outerCutoff,
-
-    };
-    // light.mPosition = pos;
-    // light.mDirection = direction;
-    // light.mDiffuse = diff;
-    // light.mAmbient = diff;
-    // light.mInnerCutoff = cutoff;
-    // light.mOuterCutoff = outerCutoff;
-    // light.type = SPOT;
-    // light.mConstant = 1.0;
-    // light.mLinear = linear;
-    // light.intensity = intensity;
-    // light.mQuadratic = quadratic;
+    Light light{.mPosition = pos,
+                .mDirection = direction,
+                .mAmbient = diff,
+                .mDiffuse = diff,
+                .mConstant = 1.0,
+                .mLinear = linear,
+                .mQuadratic = quadratic,
+                .type = SPOT,
+                .mInnerCutoff = cutoff,
+                .mOuterCutoff = outerCutoff,
+                .intensity = intensity};
 
     auto ret_idx = mLights.size();
     mLights.emplace_back(std::move(light));
