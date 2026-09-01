@@ -51,6 +51,7 @@ class PawnBehaviour {
         virtual void onPick(Model* weapon, Model* target);
         virtual void onTick(Model*, float dt);
         virtual void handleKey(BaseModel* model, KeyEvent event, float dt);
+        virtual void UI(Model*, float dt);
 
         std::string name;
         Application* app;

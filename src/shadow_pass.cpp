@@ -416,9 +416,9 @@ void ShadowPass::render(ModelRegistry::ModelContainer& models, WGPURenderPassEnc
 
 WGPUTextureView ShadowPass::getShadowMapView() { return mShadowDepthTexture->getTextureView(); }
 
-WGPUTextureView ShadowPass::getTextureView(size_t level, size_t count) {
-    return mShadowDepthTexture->createView({.base = 0,
-                                            .count = 1,
+WGPUTextureView ShadowPass::getTextureView(size_t base, size_t count) {
+    return mShadowDepthTexture->createView({.base = (uint32_t)base,
+                                            .count = (uint32_t)count,
                                             .baseMip = 0,
                                             .MipLevelCount = mShadowDepthTexture->getTextureDescriptor().mipLevelCount,
                                             .format = mShadowDepthTexture->getTextureDescriptor().format,

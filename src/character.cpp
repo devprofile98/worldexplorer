@@ -18,6 +18,7 @@
 #include "glm/gtc/quaternion.hpp"
 #include "glm/gtx/string_cast.hpp"
 #include "glm/trigonometric.hpp"
+#include "imgui.h"
 #include "input_manager.h"
 #include "instance.h"
 #include "model.h"
@@ -733,7 +734,7 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
               targetOffset(0.0, 0.0, 0.2),
               roll(0.0f),
               yaw(90.0f),
-              speed(50.0f),
+              speed(5.0f),
               isWalking(false),
               isRunning(false),
               isAiming(false),
@@ -751,6 +752,13 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
               physicalCharacter(nullptr) {
             ModelRegistry::instance().registerInputHandler(name, this);
             ModelRegistry::instance().registerBehaviour(name, this);
+        }
+
+        void UI(Model*, float dt) override {
+            static bool capsule_vis = true;
+            if (ImGui::Checkbox("Toggle Capsule Debug", &capsule_vis)) {
+                capsuledebuglines.updateVisibility(capsule_vis);
+            }
         }
 
         // void sayHello() override { std::cout << "Hello from " << name << '\n'; }
@@ -1270,7 +1278,7 @@ struct HumanInputHandler : public InputHandler, public PawnBehaviour {
             capsuledebuglines.updateTransformation(glm::translate(
                 glm::mat4{1.0}, model->getWorldSpaceAABBCenter()));  //*
                                                                      // glm::scale(glm::mat4{1.0}, glm::vec3{1.0f}));
-            capsuledebuglines.updateVisibility(true);
+            // capsuledebuglines.updateVisibility(true);
         }
 
         glm::vec3 getForward() override { return glm::normalize(glm::cross(front, up)); }

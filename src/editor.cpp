@@ -162,6 +162,9 @@ void Editor::renderEditor() {
 
     AddShapeMenu(mApp, editorIO.mLastClickCoord);
     AddLightsMenu(mApp, editorIO.mLastClickCoord);
+
+    if (ImGui::Checkbox("Bone Debug Toggle", &mBoneDebugginEnabled)) {
+    }
 }
 
 void EditorIO::onMouseMove(MouseEvent event) {}
@@ -786,6 +789,8 @@ void Screen::onKey(KeyEvent event) {
 
     } else if (GLFW_KEY_KP_2 == key.key && key.action == GLFW_PRESS) {
     } else if (GLFW_KEY_KP_3 == key.key && key.action == GLFW_PRESS) {
+    } else if (GLFW_KEY_F5 == key.key && key.action == GLFW_PRESS) {
+        mApp->mEditor->mDebuglinesEnabled = !mApp->mEditor->mDebuglinesEnabled;
     } else if (GLFW_KEY_ESCAPE == key.key && key.action == GLFW_PRESS) {
         std::cout << "escaped pressed!\n";
         auto& is_active = mApp->mEditor->mEditorActive;

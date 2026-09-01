@@ -67,6 +67,8 @@ struct Editor {
         SelectableObjects mSelectedObject;
 
         bool mEditorActive = true;
+        bool mBoneDebugginEnabled = false;
+        bool mDebuglinesEnabled = false;
         Application* mApp = nullptr;
 };
 

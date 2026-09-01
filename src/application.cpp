@@ -104,6 +104,10 @@ bool render_shadow = true;
 
 FullQuadConverter* fqconverter;
 Texture* shadow_converterd;
+
+FullQuadConverter* fqconverter2;
+Texture* shadow_converterd2;
+
 WGPUSampler shadow_sampler;
 
 }  // namespace
@@ -784,9 +788,6 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
 
     mWorld = new World{this, mSceneFilePath};
 
-    // mLineEngine = new LineEngine{};
-    // mLineEngine->initialize(this);
-
     // create and hide debug lines
     debuglinegroup = mLineEngine->create(generateBox(), glm::mat4{0.0}, {0.2, 0.0, 8.0}).updateVisibility(false);
     instancedebuglinegroup =
@@ -816,6 +817,9 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
     fqconverter = new FullQuadConverter{};
     fqconverter->initialize(this, mShadowPass->getTextureView(0, 1), shadow_sampler);
 
+    fqconverter2 = new FullQuadConverter{};
+    fqconverter2->initialize(this, mShadowPass->getTextureView(1, 1), shadow_sampler);
+
     shadow_converterd = new Texture{getRendererResource().device,
                                     256,
                                     256,
@@ -825,6 +829,16 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
                                     1,
                                     "shadow converted texture"};
     shadow_converterd->setDefaultTextureView(shadow_converterd->createView());
+
+    shadow_converterd2 = new Texture{getRendererResource().device,
+                                     256,
+                                     256,
+                                     TextureDimension::TEX_2D,
+                                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,
+                                     WGPUTextureFormat_BGRA8Unorm,
+                                     1,
+                                     "shadow converted texture"};
+    shadow_converterd2->setDefaultTextureView(shadow_converterd2->createView());
 
     return true;
 }
@@ -1184,7 +1198,9 @@ void Application::mainLoop() {
 
     // wgpuQuerySetRelease(querySet);
     // ---------------------------------------------------------------------
-    mLineEngine->executePass();
+    if (!mEditor->mDebuglinesEnabled) {
+        mLineEngine->executePass();
+    }
     // ---------------------------------------------------------------------
     if (!mEditor->mEditorActive && actor != nullptr && actor->mInputHandler != nullptr) {
         actor->mBehaviour->onTick(static_cast<Model*>(actor), delta_time);
@@ -1273,6 +1289,7 @@ void Application::mainLoop() {
     // wgpuRenderPassEncoderRelease(outline_pass_encoder);
 
     fqconverter->executePass(shadow_converterd);
+    fqconverter2->executePass(shadow_converterd2);
 
     // if (mWorld->actor == nullptr) {
     if (mEditor->mEditorActive) {
@@ -1664,6 +1681,7 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
                 ImGui::DragFloat("push back factor", &mShadowPass->mPushBackFactor, 0.0, 100, 0.1);
 
                 ImGui::Image((ImTextureID)(intptr_t)shadow_converterd->getTextureView(), ImVec2(200.0, 200.0));
+                ImGui::Image((ImTextureID)(intptr_t)shadow_converterd2->getTextureView(), ImVec2(200.0, 200.0));
                 ImGui::SameLine();
                 if (ImGui::Button("Zoom")) {
                 }
