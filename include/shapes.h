@@ -1,10 +1,12 @@
 #ifndef WEBGPUTEST_SHAPE_H
 #define WEBGPUTEST_SHAPE_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <cstdint>
 #include <vector>
 
-#include "../webgpu/webgpu.h"
 #include "binding_group.h"
 #include "glm/fwd.hpp"
 #include "gpu_buffer.h"

@@ -1,9 +1,11 @@
 #ifndef WEBGPUTEST_COMPOSITION_PASS_H
 #define WEBGPUTEST_COMPOSITION_PASS_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <vector>
 
-#include "../webgpu/webgpu.h"
 #include "binding_group.h"
 #include "gpu_buffer.h"
 #include "model.h"

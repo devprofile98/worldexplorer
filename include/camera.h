@@ -3,8 +3,9 @@
 
 #include <GLFW/glfw3.h>
 
-#include "../webgpu/webgpu.h"
-#include "../webgpu/wgpu.h"
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include "glm/ext.hpp"
 #include "glm/glm.hpp"
 #include "model.h"

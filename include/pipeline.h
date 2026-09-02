@@ -1,10 +1,11 @@
 #ifndef TEST_WGPU_PIPELINE_H
 #define TEST_WGPU_PIPELINE_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <vector>
 
-#include "../webgpu/webgpu.h"
-#include "../webgpu/wgpu.h"
 #include "rendererResource.h"
 #include "utils.h"
 

@@ -2,11 +2,12 @@
 #ifndef WEBGPUTEST_ABSTRACT_RENDER_PASS_H
 #define WEBGPUTEST_ABSTRACT_RENDER_PASS_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <string>
 #include <vector>
 
-#include "../webgpu/webgpu.h"
-#include "../webgpu/wgpu.h"
 #include "binding_group.h"
 #include "glm/ext.hpp"
 #include "glm/glm.hpp"

@@ -1,10 +1,10 @@
 #ifndef WEBGPU_UTILS_H
 #define WEBGPU_UTILS_H
 
-#include <string>
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
 
-#include "../webgpu/webgpu.h"
-#include "../webgpu/wgpu.h"
+#include <string>
 
 // request webgpu adapter
 WGPUAdapter requestAdapterSync(WGPUInstance instance, WGPUSurface surface);

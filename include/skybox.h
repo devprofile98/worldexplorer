@@ -1,11 +1,12 @@
 #ifndef TEST_WGPU_SKYBOX_H
 #define TEST_WGPU_SKYBOX_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <array>
 #include <filesystem>
 
-#include "../webgpu/webgpu.h"
-#include "../webgpu/wgpu.h"
 #include "binding_group.h"
 #include "gpu_buffer.h"
 #include "pipeline.h"

@@ -1,10 +1,11 @@
 #ifndef WEBGPUTEST_SHADOW_PASS_H
 #define WEBGPUTEST_SHADOW_PASS_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <vector>
 
-#include "../webgpu/webgpu.h"
-#include "../webgpu/wgpu.h"
 #include "binding_group.h"
 #include "frustum_culling.h"
 #include "glm/ext.hpp"

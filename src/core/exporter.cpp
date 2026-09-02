@@ -7,9 +7,9 @@
 #include <fstream>
 #include <iostream>
 
-#include "assmip/include/assimp/Importer.hpp"
-#include "assmip/include/assimp/postprocess.h"
-#include "assmip/include/assimp/scene.h"
+#include "assimp/Importer.hpp"
+#include "assimp/postprocess.h"
+#include "assimp/scene.h"
 #include "json.hpp"
 
 namespace fs = std::filesystem;

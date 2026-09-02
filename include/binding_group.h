@@ -1,9 +1,10 @@
 #ifndef WEBGPUTEST_BINDING_GROUP_H
 #define WEBGPUTEST_BINDING_GROUP_H
 
+#include <webgpu/webgpu.h>
+
 #include <vector>
 
-#include "../webgpu/webgpu.h"
 #include "rendererResource.h"
 
 class Application;

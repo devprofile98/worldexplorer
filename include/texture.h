@@ -1,6 +1,8 @@
 #ifndef WEBGPUTEST_TEXTURE_H
 #define WEBGPUTEST_TEXTURE_H
 
+#include <webgpu/webgpu.h>
+
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -14,7 +16,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "../webgpu/webgpu.h"
 #include "material.h"
 #include "rendererResource.h"
 
