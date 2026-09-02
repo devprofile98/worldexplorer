@@ -12,9 +12,10 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 set(CMAKE_CXX_EXTENSIONS OFF) #
 
-add_subdirectory(webgpu)
+add_subdirectory(extern/webgpu/webgpu)
 
 set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
 add_subdirectory(extern/assmip)
 target_compile_options(assimp PRIVATE -Wno-error)
 
@@ -102,10 +103,8 @@ if (TRACY_ENABLE)
 )
 endif()
 
-add_executable(
-    App 
-
-    src/main.cpp
+add_library(Engine STATIC
+    # src/main.cpp             # remove this — engine shouldn't own main()
     src/wgpu_utils.cpp
     src/application.cpp
     src/utils.cpp
@@ -132,25 +131,16 @@ add_executable(
     src/window.cpp
     src/physics.cpp
     src/linegroup.cpp
-
-    src/editor.cpp
     src/input_manager.cpp
     src/animation.cpp
     src/world.cpp
     src/particle_system.cpp
     src/hdr_pass.cpp
+    src/editor.cpp
     src/full_quad_converter.cpp
-
     src/core/audio_engine.cpp
-    # src/tree.cpp
-
-    # Game files and logics
-    src/character.cpp
-    src/dragon.cpp
-    src/terrain.cpp
 
     ${TRACY_SOURCES}
-    
     ${IMGUI_SOURCES}
     ${IMGUI_BACKEND_SOURCES}
     "${CMAKE_CURRENT_SOURCE_DIR}/extern/glfw3webgpu/glfw3webgpu.c"
@@ -160,34 +150,38 @@ add_executable(
     exporter 
     src/core/exporter.cpp
 )
+
 target_compile_definitions(exporter PRIVATE RESOURCE_DIR="./resources")
-target_include_directories(exporter PRIVATE extern )
 target_link_libraries(exporter PRIVATE assimp)
+target_include_directories(exporter PRIVATE
+    # ${CMAKE_CURRENT_SOURCE_DIR}/extern/assmip/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/extern/json
+)
 
 if (UNIX AND NOT APPLE)
     # For Linux/Unix systems
     if (DEFINED ENV{WAYLAND_DISPLAY})
         # Prefer Wayland if WAYLAND_DISPLAY is set
-        target_compile_definitions(App PRIVATE
+        target_compile_definitions(Engine PRIVATE
             GLFW_EXPOSE_NATIVE_WAYLAND
             _GLFW_WAYLAND
         )
     else()
         # Default to X11
-        target_compile_definitions(App PRIVATE
+        target_compile_definitions(Engine PRIVATE
             GLFW_EXPOSE_NATIVE_X11
             _GLFW_X11
         )
     endif()
 elseif (APPLE)
     # For macOS
-    target_compile_definitions(App PRIVATE
+    target_compile_definitions(Engine PRIVATE
         GLFW_EXPOSE_NATIVE_COCOA
         _GLFW_COCOA
     )
 elseif (WIN32)
     # For Windows
-    target_compile_definitions(App PRIVATE
+    target_compile_definitions(Engine PRIVATE
         GLFW_EXPOSE_NATIVE_WIN32
         _GLFW_WIN32
     )
@@ -207,25 +201,35 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" AND CMAKE_BUILD_TYPE MATCHES Debug
 endif()
 
 
-target_compile_definitions(App PRIVATE IMGUI_IMPL_WEBGPU_BACKEND_WGPU)
-# Adding ImGui include directories
-target_include_directories(App PRIVATE
+target_compile_definitions(Engine PUBLIC IMGUI_IMPL_WEBGPU_BACKEND_WGPU)
+
+
+target_compile_definitions(Engine PUBLIC RESOURCE_DIR="./resources")
+
+# target_include_directories(Engine PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}"
+#                                        "extern/imgui"
+#                                        "extern/glfw3webgpu"
+#                                        "include"
+#                                        "tracy_external"
+#                                        "${JoltPhysics_SOURCE_DIR}/.."
+#                                         "src/core/"
+#)
+target_include_directories(Engine PUBLIC
+
     "${IMGUI_DIR}"
-    "${IMGUI_DIR}/backends" # Include backends if headers are there
+    "${IMGUI_BACKENDS_DIR}" 
+
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/extern/miniaudio"
+    "${CMAKE_CURRENT_SOURCE_DIR}/extern/json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/extern/imgui"
+    "${CMAKE_CURRENT_SOURCE_DIR}/extern/imgui/backends"
+    "${CMAKE_CURRENT_SOURCE_DIR}/extern/glfw3webgpu"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tracy_external"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
 )
 
-target_compile_definitions(App PRIVATE RESOURCE_DIR="./resources")
-
-target_include_directories(App PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}"
-                                       "extern/imgui"
-                                       "extern/glfw3webgpu"
-                                       "include"
-                                       "tracy_external"
-                                       "${JoltPhysics_SOURCE_DIR}/.."
-                                        "src/core/"
-                                   )
-
-set_target_properties(App PROPERTIES
+set_target_properties(Engine PROPERTIES
     CXX_STANDARD 23
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
@@ -235,34 +239,34 @@ set_target_properties(App PROPERTIES
 add_library(wgpu_native SHARED IMPORTED)
 
 if (MSVC)
-    target_compile_options(App PRIVATE /W4)
+    target_compile_options(Engine PRIVATE /W4)
     set_target_properties(wgpu_native PROPERTIES
         IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/webgpu/wgpu_native.dll"
         IMPORTED_IMPLIB "${CMAKE_CURRENT_SOURCE_DIR}/webgpu/wgpu_native.lib"
     )
-
     add_definitions(-DGLFW_EXPOSE_NATIVE_WIN32)
     set(OS_LIBRARIES d3dcompiler ws2_32 userenv bcrypt ntdll opengl32 Propsys RuntimeObject)
-    # target_include_directories(App PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
-    target_link_libraries(App PRIVATE wgpu_native glfw assimp glm ${OS_LIBRARIES} Jolt nfd)
+    target_link_libraries(Engine PUBLIC wgpu_native glfw assimp glm ${OS_LIBRARIES} Jolt nfd)
 
 else()
-    target_compile_options(App PRIVATE -Wall -Wextra -pedantic)
+
+    target_compile_options(Engine PRIVATE -Wall -Wextra -pedantic)
     set_target_properties(wgpu_native PROPERTIES
         IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/webgpu/libwgpu_native.so"
+        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}"
+        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/extern/webgpu"
     )
 
-    # target_include_directories(App PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
-    target_link_libraries(App PRIVATE wgpu_native glfw assimp glm Jolt nfd)
+    target_link_libraries(Engine PUBLIC wgpu_native glfw assimp glm Jolt nfd)
 
 endif()
 
 # target_copy_webgpu_binaries(App)
-target_link_libraries(App )
+# target_link_libraries(App )
 
 
 if (EMSCRIPTEN)
-set_target_properties(App PROPERTIES SUFFIX ".html")
+# set_target_properties(Engine PROPERTIES SUFFIX ".html")
 endif()
 
 if (NOT EMSCRIPTEN)
