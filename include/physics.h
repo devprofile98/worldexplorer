@@ -52,6 +52,8 @@ struct PhysicsComponent {
         virtual ~PhysicsComponent() = default;
         virtual void onContactAdded(Model* self, Model* other);
         virtual void onContactRemoved(Model* self, Model* other);
+        std::pair<glm::vec3, glm::quat> getPositionAndRotation() const;
+
         JPH::BodyID bodyId;
         ColliderType colliderType = ColliderType::Box;
         std::optional<LineGroup> mDebugLines = std::nullopt;
@@ -81,7 +83,7 @@ JPH::Body* createPhysicFromShape(const std::vector<uint32_t> indices, const std:
                                  const glm::mat4& transformMatrix);
 
 JPH::Body* createPhysicFromShape(const glm::vec3& inPos, const glm::quat& quat, MotionType motionType,
-                                 const std::unordered_map<int, Mesh> meshes, const glm::mat4& transformMatrix,
+                                 const std::unordered_map<int, Mesh> meshes, const float& inUniformScale,
                                  std::vector<std::vector<glm::vec4>>& outVertices);
 
 class BoxCollider {

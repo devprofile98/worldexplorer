@@ -62,6 +62,9 @@ class Instance {
         uint16_t duplicateLastInstance(const Model* model);
         void dumpJson();
         SingleInstance createInstanceWrapper(size_t index);
+        void moveTo(size_t idx, const glm::vec3& to);
+        void rotate(size_t idx, const glm::vec3& to);
+        glm::mat4 getGlobalTransform(size_t idx);
         std::vector<glm::vec3> mPositions;
         std::vector<glm::vec3> mRotation;
         std::vector<glm::vec3> mScale;

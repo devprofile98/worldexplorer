@@ -37,6 +37,7 @@
 #include "Jolt/Physics/Collision/RayCast.h"
 #include "Jolt/Physics/Collision/Shape/MeshShape.h"
 #include "Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h"
+#include "Jolt/Physics/Collision/Shape/ScaledShape.h"
 #include "Jolt/Physics/Collision/Shape/Shape.h"
 #include "Jolt/Physics/Collision/Shape/StaticCompoundShape.h"
 #include "Jolt/Physics/EActivation.h"
@@ -56,6 +57,10 @@
 
 void PhysicsComponent::onContactAdded(Model* self, Model* other) {}
 void PhysicsComponent::onContactRemoved(Model* self, Model* other) {}
+
+std::pair<glm::vec3, glm::quat> PhysicsComponent::getPositionAndRotation() const {
+    return physics::getPositionAndRotationyId(bodyId);
+}
 
 PhysicsComponent::PhysicsComponent(JPH::BodyID id) : bodyId(id) {}
 namespace {
@@ -550,7 +555,7 @@ Body* createPhysicFromShape(const std::vector<uint32_t> indices, const std::vect
 }
 
 Body* createPhysicFromShape(const glm::vec3& inPos, const glm::quat& inRot, MotionType motionType,
-                            const std::unordered_map<int, Mesh> meshes, const glm::mat4& transformMatrix,
+                            const std::unordered_map<int, Mesh> meshes, const float& inUniformScale,
                             std::vector<std::vector<glm::vec4>>& outVertices) {
     StaticCompoundShapeSettings compound_settings;
     bool has_any_shape = false;
@@ -568,9 +573,6 @@ Body* createPhysicFromShape(const glm::vec3& inPos, const glm::quat& inRot, Moti
             uint32_t i1 = indices[i + 1];
             uint32_t i2 = indices[i + 2];
 
-            // auto p = transformMatrix * glm::vec4{vertices[i0].position, 1.0};
-            // auto p1 = transformMatrix * glm::vec4{vertices[i1].position, 1.0};
-            // auto p2 = transformMatrix * glm::vec4{vertices[i2].position, 1.0};
             auto p = glm::vec4{vertices[i0].position, 1.0};
             auto p1 = glm::vec4{vertices[i1].position, 1.0};
             auto p2 = glm::vec4{vertices[i2].position, 1.0};
@@ -611,9 +613,13 @@ Body* createPhysicFromShape(const glm::vec3& inPos, const glm::quat& inRot, Moti
 
     RefConst<Shape> compound_shpae = compound_result.Get();
 
-    BodyCreationSettings body_settings(compound_shpae, toJolt(inPos), toJolt(inRot),
-                                       static_cast<EMotionType>(motionType), Layers::NON_MOVING);
-    body_settings.mMassPropertiesOverride;
+    // create a scaled shape setting for objects with uniformly scaled shapes
+    BodyCreationSettings body_settings(new ScaledShapeSettings(compound_shpae, Vec3::sReplicate(inUniformScale)),
+                                       toJolt(inPos), toJolt(inRot), static_cast<EMotionType>(motionType),
+                                       Layers::NON_MOVING);
+
+    body_settings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
+    body_settings.mMassPropertiesOverride.mMass = 10.0f;
 
     BodyInterface& body_interface = physicsSystem.GetBodyInterface();
     Body* body = body_interface.CreateBody(body_settings);

@@ -876,8 +876,9 @@ void Application::mainLoop() {
     if (runPhysics) {
         if (!physicSynced) {
             for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
-                if (model->mPhysicComponent != nullptr &&
-                    model->mPhysicComponent->colliderType != ColliderType::TriList) {
+                if (model->mPhysicComponent != nullptr
+                    // && model->mPhysicComponent->colliderType == ColliderType::TriList
+                ) {
                     model->mTransform.mEulerRotation.x *= -1.0f;
                     model->mTransform.mEulerRotation.z *= -1.0f;
 
@@ -888,16 +889,17 @@ void Application::mainLoop() {
                     model->mTransform.mRotationMatrix = glm::toMat4(model->mTransform.mOrientation);
                     physics::syncPhysicsFromRender(model->getName(), model->mTransform, model->mPhysicComponent);
 
-                    // if (model->instance != nullptr) {
-                    //     auto* ins = model->instance;
-                    //     for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
-                    //         if (ins->mPhysicsComponents[i] != nullptr) {
-                    //             // physics::syncPhysicsFromRender(ins->mPositions[i],
-                    //             //                                glm::quat(glm::radians(ins->mRotation[i])),
-                    //             //                                ins->mPhysicsComponents[i].get());
-                    //         }
-                    //     }
-                    // }
+                    if (model->instance != nullptr) {
+                        auto* ins = model->instance;
+                        for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
+                            if (ins->mPhysicsComponents[i] != nullptr) {
+                                // std::cout << model->getName() << " instance\n";
+                                physics::syncPhysicsFromRender(ins->mPositions[i],
+                                                               glm::quat(glm::radians(ins->mRotation[i])),
+                                                               ins->mPhysicsComponents[i].get());
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -905,32 +907,21 @@ void Application::mainLoop() {
         physics::JoltLoop(delta_time);
     } else {
         physicSynced = false;
-        for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
-            if (model->mPhysicComponent != nullptr && model->mPhysicComponent->colliderType != ColliderType::TriList) {
-                // if (model->getName() == "cube22") {
-                //     std::cout << "Orientation from sync: " << glm::to_string(model->mTransform.mOrientation)
-                //               << std::endl;
-                // }
-
-                // model->mTransform.mEulerRotation.x *= -1.0f;
-                // model->mTransform.mEulerRotation.z *= -1.0f;
-                // glm::vec3 euler_radians = glm::radians(model->mTransform.mEulerRotation);
-                // model->mTransform.mOrientation = glm::normalize(glm::quat(euler_radians));
-                // model->mTransform.mRotationMatrix = glm::toMat4(model->mTransform.mOrientation);
-                // physics::syncPhysicsFromRender(model->mTransform, model->mPhysicComponent);
-
-                if (model->instance != nullptr) {
-                    auto* ins = model->instance;
-                    for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
-                        if (ins->mPhysicsComponents[i] != nullptr) {
-                            // physics::syncPhysicsFromRender(ins->mPositions[i],
-                            //                                glm::quat(glm::radians(ins->mRotation[i])),
-                            //                                ins->mPhysicsComponents[i].get());
-                        }
-                    }
-                }
-            }
-        }
+        // for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
+        //     if (model->mPhysicComponent != nullptr && model->mPhysicComponent->colliderType != ColliderType::TriList)
+        //     {
+        //         if (model->instance != nullptr) {
+        //             auto* ins = model->instance;
+        //             for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
+        //                 if (ins->mPhysicsComponents[i] != nullptr) {
+        // physics::syncPhysicsFromRender(ins->mPositions[i],
+        //                                glm::quat(glm::radians(ins->mRotation[i])),
+        //                                ins->mPhysicsComponents[i].get());
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
     }
 
     {
@@ -1967,25 +1958,23 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
                 auto* ins = selectedPhysicModel->instance;
                 for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
                     ImGui::PushID(i);
-                    if (ins->mPhysicsComponents[i] != nullptr) {
+                    std::shared_ptr<PhysicsComponent> physic_comp = ins->mPhysicsComponents[i];
+                    if (physic_comp != nullptr) {
                         if (ImGui::Button(selectedPhysicModel->getName().c_str())) {
-                            // auto [pos, rot] = physics::getPositionAndRotationyId(ins->mPhysicsComponents[i]->bodyId);
-                            // instancedebuglinegroup
-                            //     .updateTransformation(glm::translate(glm::mat4{1.0}, pos) * glm::toMat4(rot) *
-                            //                           glm::scale(glm::mat4{1.0}, glm::vec3{0.2}))
-                            //     .updateVisibility(true);
-                            if (ins->mPhysicsComponents[i]->mDebugLines.has_value()) {
-                                auto [pos, rot] =
-                                    physics::getPositionAndRotationyId(ins->mPhysicsComponents[i]->bodyId);
+                            if (physic_comp->mDebugLines.has_value()) {
+                                auto [pos, rot] = ins->mPhysicsComponents[i]->getPositionAndRotation();
+                                std::cout << "The scale factor for instance " << i << " for "
+                                          << selectedPhysicModel->getName() << " is "
+                                          << glm::to_string(physic_comp->mDebugLines.value().getScaleFatcor())
+                                          << std::endl;
 
-                                ins->mPhysicsComponents[i]
-                                    ->mDebugLines.value()
-                                    .updateTransformation(
-                                        glm::translate(glm::mat4{1.0}, pos) * glm::toMat4(rot) *
-                                        glm::scale(glm::mat4{1.0},
-                                                   ins->mPhysicsComponents[i]->mDebugLines.value().getScaleFatcor()))
+                                physic_comp->mDebugLines
+                                    .value()
+                                    // .updateTransformation(
+                                    //     glm::translate(glm::mat4{1.0}, pos) * glm::toMat4(rot) *
+                                    //     glm::scale(glm::mat4{1.0}, glm::vec3{1.0f}
+                                    //                ))
                                     .updateVisibility(true);
-                                ins->mPhysicsComponents[i]->mDebugLines.value().updateVisibility(true);
                             }
                         }
                         ImGui::SameLine();

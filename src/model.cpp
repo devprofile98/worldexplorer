@@ -776,7 +776,7 @@ void Model::update(Application* app, float dt, float physicSimulating) {
 
     // Apply position/Rotation changes to the meshes
     if (mPhysicComponent != nullptr && physicSimulating) {
-        auto [new_pos, rotation] = physics::getPositionAndRotationyId(mPhysicComponent->bodyId);
+        auto [new_pos, rotation] = mPhysicComponent->getPositionAndRotation();
 
         glm::vec3 com_pos = new_pos - rotation * mPhysicComponent->localOffset;
         moveTo(com_pos);
@@ -785,6 +785,41 @@ void Model::update(Application* app, float dt, float physicSimulating) {
         auto end_flip = flipY;
         rotation = (end_flip)*rotation * glm::inverse(end_flip);
         rotate(glm::normalize(rotation));
+        if (mPhysicComponent->mDebugLines.has_value()) {
+            if (mPhysicComponent->colliderType != ColliderType::TriList) {
+                auto [min, max] = getPhysicsAABB();
+                auto half_extent = (max - min) * 0.5f;
+
+                glm::mat4 trans{1.0f};
+                trans = glm::translate(trans, mTransform.mPosition);
+                trans = trans * glm::mat4_cast(mTransform.mOrientation);
+                trans = glm::scale(trans, half_extent);
+
+                mPhysicComponent->mDebugLines.value().updateTransformation(trans);
+            } else {
+                mPhysicComponent->mDebugLines.value().updateTransformation(getGlobalTransform());
+            }
+        }
+    }
+    if (instance != nullptr && physicSimulating) {
+        for (size_t i = 0; i < instance->getInstanceCount(); ++i) {
+            if (instance->mPhysicsComponents[i] == nullptr) {
+                continue;
+            }
+            auto [new_pos, rotation] = instance->mPhysicsComponents[i]->getPositionAndRotation();
+
+            glm::vec3 com_pos = new_pos - rotation * instance->mPhysicsComponents[i]->localOffset;
+            instance->moveTo(i, com_pos);
+
+            glm::quat flipY = glm::angleAxis(glm::pi<float>(), glm::vec3(0, 1, 0));
+            auto end_flip = flipY;
+            rotation = (end_flip)*rotation * glm::inverse(end_flip);
+            instance->rotate(i, glm::degrees(glm::eulerAngles(glm::normalize(rotation))));
+            instance->mPhysicsComponents[i]
+                ->mDebugLines.value()
+                .updateTransformation(instance->getGlobalTransform(i))
+                .updateVisibility(true);
+        }
     }
 
     // If object is diry, then update its buffer

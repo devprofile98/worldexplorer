@@ -449,43 +449,33 @@ void generatePhysic(Application* app, BaseModel* model, const ObjectLoaderParam&
     }
 
     if (param.physicsParams.method == PhysicGenMethod::MESH) {
-        auto* loaded_model = model;
-        loaded_model->getGlobalTransform();
-        if (loaded_model->getName() == "container") {
-            std::cout << "container model\n";
-        }
+        model->getGlobalTransform();
         std::vector<std::vector<glm::vec4>> outVertices{};
-        auto* target = model;
-        auto* bdy = physics::createPhysicFromShape(
-            target->mTransform.getPosition(), target->mTransform.getOrientation(), motion_type,
-            loaded_model->mFlattenMeshes, loaded_model->mTransform.mTransformMatrix, outVertices);
+        auto* bdy =
+            physics::createPhysicFromShape(model->mTransform.getPosition(), model->mTransform.getOrientation(),
+                                           motion_type, model->mFlattenMeshes, model->mTransform.mScale.x, outVertices);
+        PhysicsComponent*& phys_comp = model->mPhysicComponent;
 
         if (bdy != nullptr) {
-            auto& mesh = loaded_model->mFlattenMeshes.begin()->second;
-            loaded_model->mPhysicComponent = new PhysicsComponent{bdy->GetID()};
-            loaded_model->mPhysicComponent->colliderType = ColliderType::TriList;
-            std::cout << "Success to create physics from mesh " << loaded_model->getName() << "  " << mesh.mName.c_str()
-                      << "!\n";
+            phys_comp = new PhysicsComponent{bdy->GetID()};
+            phys_comp->colliderType = ColliderType::TriList;
         }
 
-        auto mesh_wireframe_lines = outVertices[0];
-        loaded_model->mPhysicComponent->mDebugLines =
-            app->mLineEngine->create(mesh_wireframe_lines, glm::mat4{1.0}, glm::vec3{1.0, 0.0, 0.0});
-        loaded_model->mPhysicComponent->mDebugLines->updateVisibility(false);
-        // }
+        phys_comp->mDebugLines =
+            app->mLineEngine->create(outVertices[0], model->getGlobalTransform(), glm::vec3{1.0, 1.0, 1.0})
+                .updateVisibility(true);
+
     } else if (param.physicsParams.method == PhysicGenMethod::AABB) {
-        auto* target = model;
-        target->mPhysicComponent = physics::CreatePhysicsBox(physic_offset, half_extent,
-                                                             target->mTransform.getPosition(), motion_type, target);
-        // param.name == "ammobox" ? glm::vec3{0.0f} :
-        target->mPhysicComponent->mDebugLines =
+        model->mPhysicComponent =
+            physics::CreatePhysicsBox(physic_offset, half_extent, model->mTransform.getPosition(), motion_type, model);
+        model->mPhysicComponent->mDebugLines =
             app->mLineEngine
                 ->create(
                     generateBox(), glm::translate(glm::mat4{1.0}, center) * glm::scale(glm::mat4{1.0}, half_extent),
                     (motion_type == MotionType::Static) ? (false ? glm::vec3{0.3, 0.3, 0.1} : glm::vec3{0.0, 1.0, 0.0})
                                                         : glm::vec3{1.0, 0.209, 0.0784})
                 .updateVisibility(false);
-        target->mPhysicComponent->mDebugLines.value().setScaleFatcor(half_extent);
+        model->mPhysicComponent->mDebugLines.value().setScaleFatcor(half_extent);
     }
 
     auto* ins = model->instance;
@@ -493,22 +483,24 @@ void generatePhysic(Application* app, BaseModel* model, const ObjectLoaderParam&
         for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
             if (ins->mHasPhysic[i]) {
                 if (param.physicsParams.method == PhysicGenMethod::MESH) {
-                    // auto& mesh = model.getModel()->mFlattenMeshes.begin()->second;
                     std::vector<std::vector<glm::vec4>> outVertices{};
                     auto* bdy = physics::createPhysicFromShape(
-                        ins->mPositions[i], glm::normalize(glm::quat{ins->mRotation[i]}), MotionType::Static,
-                        model->mFlattenMeshes, ins->mInstanceBuffer[i].modelMatrix, outVertices);
+                        ins->mPositions[i], glm::normalize(glm::quat{glm::radians(ins->mRotation[i])}),
+                        MotionType::Static, model->mFlattenMeshes, ins->mScale[i].x, outVertices);
 
                     if (bdy != nullptr) {
                         ins->mPhysicsComponents[i] =
                             std::shared_ptr<PhysicsComponent>(new PhysicsComponent{bdy->GetID()});
                         ins->mPhysicsComponents[i]->colliderType = ColliderType::TriList;
 
-                        auto mesh_wireframe_lines =
-                            outVertices[0];  // generateFromMesh(mesh.mIndexData, mesh.mVertexData);
+                        auto mesh_wireframe_lines = outVertices[0];
                         ins->mPhysicsComponents[i]->mDebugLines = app->mLineEngine->create(
-                            mesh_wireframe_lines, ins->mInstanceBuffer[i].modelMatrix, glm::vec3{1.0, 0.0, 0.0});
-                        ins->mPhysicsComponents[i]->mDebugLines->updateVisibility(false);
+                            mesh_wireframe_lines, ins->mInstanceBuffer[i].modelMatrix, glm::vec3{1.0, 0.0, 1.0});
+
+                        ins->mPhysicsComponents[i]
+                            ->mDebugLines.value()
+                            .updateTransformation(ins->getGlobalTransform(i))
+                            .updateVisibility(true);
                     }
 
                 } else if (param.physicsParams.method == PhysicGenMethod::AABB) {
@@ -537,35 +529,6 @@ void World::onNewModel(Model* loadedModel) {
     if (actorName == loadedModel->mName) {
         actor = loadedModel;
     }
-
-    // if (loadedModel->getName() == "tower" || loadedModel->getName() == "terrain" || loadedModel->getName() ==
-    // "chair") {
-    // if (loadedModel->getName() == "container2") {
-    //     auto& mesh = loadedModel->mFlattenMeshes.begin()->second;
-    //     loadedModel->getGlobalTransform();
-    //     std::cout << glm::to_string(loadedModel->mTransform.getPosition()) << "is the position\n";
-    //     std::cout << glm::to_string(loadedModel->mTransform.getEulerRotation()) << "is the rotation\n";
-    //     std::cout << glm::to_string(loadedModel->mTransform.getScale()) << "is the scale\n";
-    //     std::cout << glm::to_string(loadedModel->mTransform.mTransformMatrix) << "is the transformation\n";
-    //     auto* bdy =
-    //         physics::createPhysicFromShape(mesh.mIndexData, mesh.mVertexData,
-    //         loadedModel->mTransform.mTransformMatrix);
-    //
-    //     if (bdy != nullptr) {
-    //         loadedModel->mPhysicComponent = new PhysicsComponent{bdy->GetID()};
-    //         loadedModel->mPhysicComponent->colliderType = ColliderType::TriList;
-    //         std::cout << "Success to create physics from mesh " << loadedModel->getName() << "!\n";
-    //     } else {
-    //         std::cout << "Failed to create physics from mesh!\n";
-    //     }
-    //     if (loadedModel->getName() == "container") {
-    //         auto mesh_wireframe_lines = generateFromMesh(mesh.mIndexData, mesh.mVertexData);
-    //         loadedModel->mPhysicComponent->mDebugLines = app->mLineEngine->create(
-    //             mesh_wireframe_lines, loadedModel->mTransform.mTransformMatrix, glm::vec3{1.0, 0.0, 0.0});
-    //         loadedModel->mPhysicComponent->mDebugLines->updateVisibility(false);
-    //     }
-    // }
-
     if (map.contains(loadedModel->mName)) {
         auto params = map.at(loadedModel->mName);
 

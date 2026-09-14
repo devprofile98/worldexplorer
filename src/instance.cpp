@@ -4,6 +4,7 @@
 #include <string>
 
 #include "glm/ext/matrix_float4x4.hpp"
+#include "glm/ext/matrix_transform.hpp"
 #include "glm/gtc/quaternion.hpp"
 #include "glm/gtx/quaternion.hpp"
 #include "mesh.h"
@@ -88,49 +89,62 @@ uint16_t Instance::getInstanceID() { return mOffsetID; }
 
 SingleInstance Instance::createInstanceWrapper(size_t index) { return SingleInstance(index, this); }
 
+void Instance::moveTo(size_t idx, const glm::vec3& to) {
+    mPositions[idx] = to;
+    auto& ins_pos = mPositions[idx];
+    ins_pos = to;
+
+    glm::mat4 trans = glm::translate(glm::mat4{1.0}, mPositions[idx]);
+    auto r = glm::toMat4(glm::quat(glm::radians(mRotation[idx])));
+    auto s = glm::scale(glm::mat4{1.0}, mScale[idx]);
+    auto t = trans * r * s;
+
+    auto wind = mInstanceBuffer[idx].windParams;
+    mInstanceBuffer[idx] = {t, t * glm::vec4{parent->min, 1.0f}, t * glm::vec4{parent->max, 1.0f}, wind};
+
+    mManager->getInstancingBuffer().queueWrite(
+        ((InstanceManager::MAX_INSTANCE_COUNT * mOffsetID) + idx) * sizeof(InstanceData), &mInstanceBuffer[idx],
+        sizeof(InstanceData));
+}
+
+void Instance::rotate(size_t idx, const glm::vec3& to) {
+    mRotation[idx] = to;
+    // auto& ins_rot = mRotation[idx];
+    // ins_rot = to;
+
+    glm::mat4 trans = glm::translate(glm::mat4{1.0}, mPositions[idx]);
+    auto r = glm::toMat4(glm::quat(glm::radians(mRotation[idx])));
+    auto s = glm::scale(glm::mat4{1.0}, mScale[idx]);
+
+    auto t = trans * r * s;
+
+    auto wind = mInstanceBuffer[idx].windParams;
+    mInstanceBuffer[idx] = {t, t * glm::vec4{parent->min, 1.0f}, t * glm::vec4{parent->max, 1.0f}, wind};
+
+    mManager->getInstancingBuffer().queueWrite(
+        ((InstanceManager::MAX_INSTANCE_COUNT * mOffsetID) + idx) * sizeof(InstanceData), &mInstanceBuffer[idx],
+        sizeof(InstanceData));
+}
+
+glm::mat4 Instance::getGlobalTransform(size_t idx) {
+    glm::mat4 t = glm::translate(glm::mat4{1.0}, mPositions[idx]);
+    auto r = glm::toMat4(glm::quat(glm::radians(mRotation[idx])));
+    glm::mat4 s = glm::scale(glm::mat4{1.0}, mScale[idx]);
+    return t * r * s;
+}
+
 SingleInstance::SingleInstance(size_t idx, Instance* ins) : idx(idx), instance(ins) {}
 
 Transformable& SingleInstance::moveTo(const glm::vec3& to) {
-    auto& ins_pos = instance->mPositions[idx];
-    ins_pos = to;
+    instance->moveTo(idx, to);
+    return *this;
+}
 
-    glm::mat4 trans = glm::translate(glm::mat4{1.0}, instance->mPositions[idx]);
-    auto r = glm::toMat4(glm::quat(glm::radians(instance->mRotation[idx])));
-    auto s = glm::scale(glm::mat4{1.0}, instance->mScale[idx]);
-    auto t = trans * r * s;
-
-    auto wind = instance->mInstanceBuffer[idx].windParams;
-    instance->mInstanceBuffer[idx] = {t, t * glm::vec4{instance->parent->min, 1.0f},
-                                      t * glm::vec4{instance->parent->max, 1.0f}, wind};
-
-    instance->mManager->getInstancingBuffer().queueWrite(
-        ((InstanceManager::MAX_INSTANCE_COUNT * instance->mOffsetID) + idx) * sizeof(InstanceData),
-        &instance->mInstanceBuffer[idx], sizeof(InstanceData));
-
+Transformable& SingleInstance::rotate(const glm::vec3& to) {
+    instance->rotate(idx, to);
     return *this;
 }
 
 void SingleInstance::setPosition(const glm::vec3& m) { moveTo(m); }
 
 glm::vec3 SingleInstance::getPosition() { return instance->mPositions[idx]; }
-
-Transformable& SingleInstance::rotate(const glm::vec3& to) {
-    auto& ins_rot = instance->mRotation[idx];
-    ins_rot = to;
-
-    glm::mat4 trans = glm::translate(glm::mat4{1.0}, instance->mPositions[idx]);
-    auto r = glm::toMat4(glm::quat(glm::radians(instance->mRotation[idx])));
-    auto s = glm::scale(glm::mat4{1.0}, instance->mScale[idx]);
-
-    auto t = trans * r * s;
-
-    auto wind = instance->mInstanceBuffer[idx].windParams;
-    instance->mInstanceBuffer[idx] = {t, t * glm::vec4{instance->parent->min, 1.0f},
-                                      t * glm::vec4{instance->parent->max, 1.0f}, wind};
-
-    instance->mManager->getInstancingBuffer().queueWrite(
-        ((InstanceManager::MAX_INSTANCE_COUNT * instance->mOffsetID) + idx) * sizeof(InstanceData),
-        &instance->mInstanceBuffer[idx], sizeof(InstanceData));
-
-    return *this;
-}

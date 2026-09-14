@@ -23,6 +23,9 @@ WGPUAdapter requestAdapterSync(WGPUInstance instance, WGPUSurface surface) {
     WGPURequestAdapterOptions options = {};
     options.nextInChain = nullptr;
     options.compatibleSurface = surface;
+    // Prefer the discrete GPU (e.g. NVIDIA) over the integrated one on hybrid
+    // (Optimus/PRIME) laptops. Without this, wgpu may pick the iGPU first.
+    options.powerPreference = WGPUPowerPreference_HighPerformance;
 
     struct UserData {
             bool ended = false;
