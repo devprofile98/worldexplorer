@@ -86,9 +86,6 @@ void Camera::processMouse(int x, int y) {
     xoffset *= sensitivity;
     yoffset *= sensitivity;
 
-    // here
-    // xoffset *= -1;
-
     mYaw += xoffset;
     mPitch += yoffset;
 
@@ -102,10 +99,6 @@ Camera& Camera::updateCamera() {
     mCameraFront.x = cos(glm::radians(mYaw));
     mCameraFront.y = -sin(glm::radians(mYaw));
     mCameraFront.z = sin(glm::radians(mPitch));
-
-    // mCameraFront.x = cos(glm::radians(mYaw));
-    // mCameraFront.z = -sin(glm::radians(mYaw));
-    // mCameraFront.y = sin(glm::radians(mPitch));
 
     mCameraFront = glm::normalize(mCameraFront);
     mRight = glm::normalize(

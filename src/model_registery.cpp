@@ -108,8 +108,11 @@ void ModelRegistry::tick(Application* app) {
             }
 
             it = futures.erase(it);
+            std::cout << futures.size() << " Registered model loading..." << std::endl;
         } else {
             it++;
         }
     }
 }
+
+bool ModelRegistry::everythingLoaded() const { return futures.empty() && factories.empty(); }

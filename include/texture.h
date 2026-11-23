@@ -83,9 +83,10 @@ class Texture {
 
         static std::vector<uint8_t> expandToRGBA(uint8_t* data, size_t height, size_t width);
 
-        static std::shared_ptr<Texture> asyncLoadTexture(Registery<std::string, Texture>* registery,
-                                                         RendererResource& rc, std::string path,
-                                                         const std::string& name = "");
+        static std::shared_ptr<Texture> asyncLoadTexture(
+            Registery<std::string, Texture>* registery, RendererResource& rc, std::string path,
+            const std::string& name = "", std::function<void(std::shared_ptr<Texture>, void*)> onLoad = nullptr,
+            void* userData = nullptr);
 
     private:
         std::string mLabel;
@@ -102,21 +103,21 @@ class Texture {
 
 class TextureLoader {
     public:
+        using OnLoadCallback = std::function<void(std::shared_ptr<Texture>, void*)>;
         struct LoadRequest {
+                using TextureLoaderCallback = std::function<void(TextureLoader*, LoadRequest*)>;
                 std::string path;
                 std::promise<std::shared_ptr<Texture>> promise;
                 WGPUQueue queue;  // for GPU upload after CPU work
                 std::shared_ptr<Texture> baseTexture;
-                std::function<void(TextureLoader*, LoadRequest* req)> callback;
+                TextureLoaderCallback callback;
+                OnLoadCallback onLoadCallback;
                 void* userData = nullptr;
         };
 
         TextureLoader(size_t numThreads = std::thread::hardware_concurrency() - 1);
         ~TextureLoader();
-        std::future<std::shared_ptr<Texture>> loadAsync(const std::string& path, WGPUQueue queue,
-                                                        std::shared_ptr<Texture> baseTexture,
-                                                        std::function<void(TextureLoader*, LoadRequest*)> cb,
-                                                        void* userData = nullptr);
+        std::future<std::shared_ptr<Texture>> loadAsync(TextureLoader::LoadRequest req);
         void addToUploadQueue(TextureLoader::LoadRequest&& request);
         void fetchQueue();
         WGPUDevice device;

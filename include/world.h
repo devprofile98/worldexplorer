@@ -12,6 +12,7 @@
 #include "glm/ext/vector_float3.hpp"
 #include "input_manager.h"
 #include "model.h"
+#include "physics.h"
 
 using Vec = std::array<float, 3>;
 using MaterialList = std::vector<std::pair<std::string, std::string>>;
@@ -39,12 +40,6 @@ struct SocketParams {
         glm::quat rotate;
         bool isValid;
         AnchorType type;
-};
-
-enum class PhysicGenMethod {
-    AABB = 0,
-    MESH = 1,
-    CUSTOM = 2,
 };
 
 struct PhysicsParams {

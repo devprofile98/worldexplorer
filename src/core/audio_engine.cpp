@@ -13,7 +13,7 @@ void AudioEngine::shutdown() {
     mPlayingSounds.clear();
 
     for (auto& [id, sound] : mSoundCache) {
-        ma_sound_uninit(sound.get());
+        ma_sound_uninit(sound.get()->sound);
     }
     mSoundCache.clear();
 
@@ -28,8 +28,12 @@ void AudioEngine::updateListener(float px, float py, float pz, float fx, float f
 void AudioEngine::preloadSound(const std::string& id, const std::string& path) {
     if (mSoundCache.contains(id)) return;
 
-    auto baseSound = std::make_unique<ma_sound>();
-    auto res = ma_sound_init_from_file(&mEngine, path.c_str(), MA_SOUND_FLAG_DECODE, NULL, NULL, baseSound.get());
+    ma_sound* sound = new ma_sound{};
+    auto baseSound = std::make_unique<CachedSound>();
+    baseSound->sound = sound;
+    baseSound->path = path;
+
+    auto res = ma_sound_init_from_file(&mEngine, path.c_str(), MA_SOUND_FLAG_DECODE, NULL, NULL, sound);
     if (res != MA_SUCCESS) {
         std::cout << "Failed to preload " << path << " (" << res << ")\n";
         return;
@@ -40,14 +44,14 @@ void AudioEngine::preloadSound(const std::string& id, const std::string& path) {
 void AudioEngine::playSound3D(const std::string& id, float x, float y, float z) {
     auto it = mSoundCache.find(id);
     if (it == mSoundCache.end()) {
-        // preloadSound(path);  // lazy-load on first use
-        // it = mSoundCache.find(path);
-        // if (it == mSoundCache.end())
         return;  // load failed
     }
-
+    // ma_sound* sound = new ma_sound{};
     auto instance = std::make_unique<ma_sound>();
-    auto res = ma_sound_init_copy(&mEngine, it->second.get(), 0, NULL, instance.get());
+    // instance->sound = sound;
+    // instance->path = it->second->path;
+
+    auto res = ma_sound_init_copy(&mEngine, it->second.get()->sound, 0, NULL, instance.get());
     if (res != MA_SUCCESS) {
         std::cout << "Failed to spawn instance of " << id << " (" << res << ")\n";
         return;
@@ -64,14 +68,16 @@ ma_sound* AudioEngine::playLooping(const std::string& id, float x, float y, floa
                                    float playbackSpeed) {
     auto it = mSoundCache.find(id);
     if (it == mSoundCache.end()) {
-        // preloadSound(path);
-        // it = mSoundCache.find(path);
-        // if (it == mSoundCache.end())
         return nullptr;
     }
 
+    // ma_sound* sound = new ma_sound{};
+    // auto baseSound = std::make_unique<ma_sound>();
+    // baseSound->sound = sound;
+    // baseSound->path = it->second->path;
+
     auto instance = std::make_unique<ma_sound>();
-    auto res = ma_sound_init_copy(&mEngine, it->second.get(), 0, NULL, instance.get());
+    auto res = ma_sound_init_copy(&mEngine, it->second.get()->sound, 0, NULL, instance.get());
     if (res != MA_SUCCESS) {
         std::cout << "Failed to spawn looping instance of " << id << " (" << res << ")\n";
         return nullptr;
@@ -145,6 +151,7 @@ void AudioEngine::garbageCollect() {
     // }
     // mFinished.clear();
 }
+const AudioEngine::CacheType& AudioEngine::getSoundsCache() const { return mSoundCache; }
 
 SoundHandle::SoundHandle() = default;
 
@@ -173,8 +180,11 @@ SoundHandle& SoundHandle::loop(bool loop) {
 bool SoundHandle::isValid() const { return mAudioEngine != nullptr && mSound != nullptr; }
 
 SoundClip::SoundClip(AudioEngine* engine, const std::string& id) : mSoundEngine(engine) {
-    mSound = engine->mSoundCache[id].get();
-    if (!mSound) {
+    auto cache = engine->mSoundCache[id].get();
+    if (cache != nullptr) {
+        mSound = cache->sound;
+    }
+    if (mSound == nullptr) {
         std::cout << "Failed to load SoundClip: " << id << "\n";
     }
 }

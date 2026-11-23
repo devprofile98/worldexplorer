@@ -1159,3 +1159,23 @@ std::filesystem::path normalizePath(Application* app, std::string& path) {
     }
     return path;
 }
+
+std::vector<uint8_t> GenerateSoftCircleTexture(int size) {
+    std::vector<uint8_t> pixels(size * size * 4);
+    glm::vec2 center(size / 2.0f);
+
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            float dist = glm::length(glm::vec2(x, y) - center) / (size / 2.0f);
+            float alpha = glm::clamp(1.0f - dist, 0.0f, 1.0f);
+            alpha = glm::pow(alpha, 1.5f);  // sharpen falloff slightly
+
+            int idx = (y * size + x) * 4;
+            pixels[idx + 0] = 255;
+            pixels[idx + 1] = 255;
+            pixels[idx + 2] = 255;
+            pixels[idx + 3] = (uint8_t)(alpha * 255);
+        }
+    }
+    return pixels;
+}

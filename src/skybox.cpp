@@ -116,8 +116,8 @@ SkyBox::SkyBox(Application* app, const std::filesystem::path& cubeTexturePath, s
     for (uint32_t i = 0; i < sideNames.size(); i++) {
         std::string side_path = cubeTexturePath.string() + "/";
         side_path += sideNames[i];
-        auto future = app->mTextureRegistery->mLoader.loadAsync(side_path, resource.queue, cubeMapTexture,
-                                                                loaderCallback, new LoaderUserData{app, i});
+        auto future = app->mTextureRegistery->mLoader.loadAsync(TextureLoader::LoadRequest{
+            side_path, {}, resource.queue, cubeMapTexture, loaderCallback, nullptr, new LoaderUserData{app, i}});
     }
 
     // creating pipeline

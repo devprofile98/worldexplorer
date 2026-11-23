@@ -876,9 +876,7 @@ void Application::mainLoop() {
     if (runPhysics) {
         if (!physicSynced) {
             for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
-                if (model->mPhysicComponent != nullptr
-                    // && model->mPhysicComponent->colliderType == ColliderType::TriList
-                ) {
+                if (model->mPhysicComponent != nullptr) {
                     model->mTransform.mEulerRotation.x *= -1.0f;
                     model->mTransform.mEulerRotation.z *= -1.0f;
 
@@ -893,7 +891,6 @@ void Application::mainLoop() {
                         auto* ins = model->instance;
                         for (size_t i = 0; i < ins->getInstanceCount(); ++i) {
                             if (ins->mPhysicsComponents[i] != nullptr) {
-                                // std::cout << model->getName() << " instance\n";
                                 physics::syncPhysicsFromRender(ins->mPositions[i],
                                                                glm::quat(glm::radians(ins->mRotation[i])),
                                                                ins->mPhysicsComponents[i].get());
@@ -1163,8 +1160,7 @@ void Application::mainLoop() {
         }
 
         // sorting transparent models
-        glm::vec3 camera_pos = mCamera.getPos();  // adjust to your camera API
-
+        glm::vec3 camera_pos = mCamera.getPos();
         // Sort transparent models back to front (farthest first)
         std::sort(transparents.begin(), transparents.end(), [&](const Model* a, const Model* b) {
             glm::vec3 pos_a = a->mTransform.mPosition;
@@ -1177,6 +1173,7 @@ void Application::mainLoop() {
         });
 
         for (const auto& model : transparents) {
+            std::cout << "rendering transparent objects\n";
             wgpuRenderPassEncoderSetPipeline(render_pass_encoder, model->getPipeline(this)->getPipeline());
             model->drawHirarchy(this, render_pass_encoder);
         }
@@ -1902,7 +1899,9 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
                     }
                 }
                 if (ImGui::Button("Create capsule")) {
-                    physics::CreatePhysicsCapsule(translation, half_height, radius, mSelectedModel);
+                    // physics::CreatePhysicsCapsule(translation, half_height, radius, mSelectedModel);
+                    physics::CreatePhysicsCylinder(translation, half_height, radius, MotionType::Static,
+                                                   mSelectedModel);
                 }
             }
 
@@ -2075,9 +2074,11 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
         }
 
         if (ImGui::BeginTabItem("Shadows")) {
+            ImGui::BeginDisabled(!ModelRegistry::instance().everythingLoaded());
             if (ImGui::Button("Save scene")) {
                 mWorld->exportScene();
             }
+            ImGui::EndDisabled();
 
             ImGui::EndTabItem();
         }

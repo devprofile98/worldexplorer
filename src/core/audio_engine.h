@@ -12,6 +12,11 @@
 
 class AudioEngine {
     public:
+        struct CachedSound {
+                ma_sound* sound = nullptr;
+                std::filesystem::path path;
+        };
+        using CacheType = std::unordered_map<std::string, std::unique_ptr<CachedSound>>;
         bool init();
         void shutdown();
         void updateListener(float px, float py, float pz, float fx, float fy, float fz);
@@ -33,8 +38,10 @@ class AudioEngine {
         }
         void garbageCollect();
 
+        const CacheType& getSoundsCache() const;
+
         ma_engine mEngine;
-        std::unordered_map<std::string, std::unique_ptr<ma_sound>> mSoundCache;   // loaded data, never played directly
+        CacheType mSoundCache;                                                    // never played directly
         std::unordered_map<ma_sound*, std::unique_ptr<ma_sound>> mPlayingSounds;  // active instances
         // std::unordered_map<ma_sound*, std::unique_ptr<ma_sound>> mSounds;
         std::vector<ma_sound*> mFinished;

@@ -42,7 +42,22 @@ std::filesystem::path world_file_dir;
 using json = nlohmann::json;
 using AddColliderFunction = std::function<uint32_t(const std::string&, const glm::vec3&, const glm::vec3&, MotionType)>;
 
-void to_json(json& j, const PhysicsComponent& p) { j = json{{"enabled", true}, {"type", "dynamic"}}; }
+void to_json(json& j, const PhysicsComponent& p) {
+    j = json{{"enabled", true}, {"type", to_string(p.getMotionType())}, {"method", to_string(p.genMethod)}};
+}
+
+void to_json(json& j, const AudioEngine::CacheType& p) {
+    j = json::array();
+    for (const auto& [key, value] : p) {
+        if (value == nullptr) {
+            continue;
+        }
+        json obj;
+        obj["name"] = key;
+        obj["path"] = value->path.string();
+        j.push_back(obj);
+    }
+}
 
 void to_json(json& j, const Light& light, const std::string& name) {
     j = json();
@@ -81,6 +96,7 @@ void to_json(json& j, const Instance& ins) {
         obj["position"] = json::array({ins.mPositions[i].x, ins.mPositions[i].y, ins.mPositions[i].z});
         obj["scale"] = json::array({ins.mScale[i].x, ins.mScale[i].y, ins.mScale[i].z});
         obj["rotation"] = json::array({ins.mRotation[i].x, ins.mRotation[i].y, ins.mRotation[i].z});
+        obj["physics"] = ins.mHasPhysic[i] ? json::object() : nullptr;
         j.push_back(obj);
     }
 }
@@ -247,9 +263,13 @@ void World::exportScene() {
         materials.push_back(j);
     }
 
+    json jaudio = json::array();
+    to_json(jaudio, app->getAudioEngine()->getSoundsCache());
+
     json scene;
     scene["objects"] = objects;
     scene["colliders"] = colliders;
+    scene["audio"] = jaudio;
     scene["lights"] = jlights;
     scene["cameras"] = json::array();
     scene["actor"] = actor != nullptr ? actor->getName() : "";
@@ -258,7 +278,7 @@ void World::exportScene() {
     auto scene_dump = scene.dump(2);
     std::cout << scene_dump << std::endl;
     std::ofstream out;
-    out.open(app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / mSceneFilePath, std::ios::trunc);
+    out.open(app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "test.json", std::ios::trunc);
     out.write(scene_dump.c_str(), scene_dump.size());
 }
 
@@ -459,6 +479,7 @@ void generatePhysic(Application* app, BaseModel* model, const ObjectLoaderParam&
         if (bdy != nullptr) {
             phys_comp = new PhysicsComponent{bdy->GetID()};
             phys_comp->colliderType = ColliderType::TriList;
+            phys_comp->genMethod = PhysicGenMethod::MESH;
         }
 
         phys_comp->mDebugLines =
@@ -476,6 +497,7 @@ void generatePhysic(Application* app, BaseModel* model, const ObjectLoaderParam&
                                                         : glm::vec3{1.0, 0.209, 0.0784})
                 .updateVisibility(false);
         model->mPhysicComponent->mDebugLines.value().setScaleFatcor(half_extent);
+        model->mPhysicComponent->genMethod = PhysicGenMethod::AABB;
     }
 
     auto* ins = model->instance;
@@ -485,8 +507,8 @@ void generatePhysic(Application* app, BaseModel* model, const ObjectLoaderParam&
                 if (param.physicsParams.method == PhysicGenMethod::MESH) {
                     std::vector<std::vector<glm::vec4>> outVertices{};
                     auto* bdy = physics::createPhysicFromShape(
-                        ins->mPositions[i], glm::normalize(glm::quat{glm::radians(ins->mRotation[i])}),
-                        MotionType::Static, model->mFlattenMeshes, ins->mScale[i].x, outVertices);
+                        ins->mPositions[i], glm::normalize(glm::quat{glm::radians(ins->mRotation[i])}), motion_type,
+                        model->mFlattenMeshes, ins->mScale[i].x, outVertices);
 
                     if (bdy != nullptr) {
                         ins->mPhysicsComponents[i] =

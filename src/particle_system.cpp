@@ -1,8 +1,10 @@
 
 #include "particle_system.h"
 
+#include <cassert>
 #include <cstdlib>
 #include <glm/fwd.hpp>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -22,49 +24,29 @@
 
 namespace {
 
-constexpr const int NR_PARTICLES = 500;
 bool which_tile = true;
 
-static const std::array<float, 30> mLineInstance = {-1.0f, -1.0f, 0.0, /* bottom left*/ 0.0f,    0.0f,    //
-                                                    1.0f,  -1.0f, 0.0, /* bottom right*/ 0.333f, 0.0f,    //
-                                                    1.0f,  1.0f,  0.0, /* top right*/ 0.333f,    0.333f,  //
-                                                    -1.0f, -1.0f, 0.0, /*bottom left*/ 0.0f,     0.0f,    //
-                                                    1.0f,  1.0f,  0.0, /* top rigth*/ 0.333f,    0.333f,  //
-                                                    -1.0f, 1.0f,  0.0, /*top left*/ 0.0f,        0.333f};
+static const std::array<float, 30> mLineInstance = {-1.0f, -1.0f, 0.0, /* bottom left*/ 0.0f, 0.0f,  //
+                                                    1.0f,  -1.0f, 0.0, /* bottom right*/ 1.0, 0.0f,  //
+                                                    1.0f,  1.0f,  0.0, /* top right*/ 1.0,    1.0,   //
+                                                    -1.0f, -1.0f, 0.0, /*bottom left*/ 0.0f,  0.0f,  //
+                                                    1.0f,  1.0f,  0.0, /* top rigth*/ 1.0,    1.0,   //
+                                                    -1.0f, 1.0f,  0.0, /*top left*/ 0.0f,     1.0};
 
-static const std::array<float, 30> mLineInstance2 = {-1.0f, -1.0f, 0.0, /* bottom left*/ 0.333f,  0.0f,    //
-                                                     1.0f,  -1.0f, 0.0, /* bottom right*/ 0.666f, 0.0f,    //
-                                                     1.0f,  1.0f,  0.0, /* top right*/ 0.666f,    0.333f,  //
-                                                     -1.0f, -1.0f, 0.0, /*bottom left*/ 0.333f,   0.0f,    //
-                                                     1.0f,  1.0f,  0.0, /* top rigth*/ 0.666f,    0.333f,  //
-                                                     -1.0f, 1.0f,  0.0, /*top left*/ 0.333f,      0.333f};
-
-std::vector<uint8_t> GenerateSoftCircleTexture(int size) {
-    std::vector<uint8_t> pixels(size * size * 4);
-    glm::vec2 center(size / 2.0f);
-
-    for (int y = 0; y < size; ++y) {
-        for (int x = 0; x < size; ++x) {
-            float dist = glm::length(glm::vec2(x, y) - center) / (size / 2.0f);
-            float alpha = glm::clamp(1.0f - dist, 0.0f, 1.0f);
-            alpha = glm::pow(alpha, 1.5f);  // sharpen falloff slightly
-
-            int idx = (y * size + x) * 4;
-            pixels[idx + 0] = 255;
-            pixels[idx + 1] = 255;
-            pixels[idx + 2] = 255;
-            pixels[idx + 3] = (uint8_t)(alpha * 255);
-        }
-    }
-    return pixels;
-}
 }  // namespace
 
-ParticleSystem::ParticleSystem(Application* app, const std::string& name, const ParticleSystemSetting& settings)
-    : mApp(app), mName(name), mSettings(settings) {
+ParticleSystem::ParticleSystem(Application* app, const std::string& name, std::shared_ptr<Texture> particleTexture,
+                               uint16_t particleNumber, const ParticleSystemSetting& settings)
+    : mApp(app), mName(name), mParticleNumber(particleNumber), mSettings(settings) {
     auto& resource = mApp->getRendererResource();
 
-    mInstancingBuffer.setSize(sizeof(ParticleData) * NR_PARTICLES)
+    auto shape_vertices = mLineInstance;
+    for (int i = 3; i < 30; i += 5) {
+        shape_vertices[i] *= settings.tileSize.x;
+        shape_vertices[i + 1] *= settings.tileSize.y;
+    }
+
+    mInstancingBuffer.setSize(sizeof(ParticleData) * mParticleNumber)
         .setLabel("Particle system instancing buffer")
         .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Storage)
         .setMappedAtCraetion()
@@ -107,31 +89,23 @@ ParticleSystem::ParticleSystem(Application* app, const std::string& name, const 
         .setBlendState(blend_state)
         .setPrimitiveState()
         .setColorTargetState(WGPUTextureFormat_BGRA8UnormSrgb)
-        // .setColorTargetState(WGPUTextureFormat_RGBA16Float)
         .setDepthStencilState(false, 0xFF, 0xFF, WGPUTextureFormat_Depth24PlusStencil8)
         .setFragmentState()
         .createPipeline(resource);
 
-    mVertexBuffer.setSize(sizeof(mLineInstance))
+    mVertexBuffer.setSize(sizeof(shape_vertices))
         .setLabel("A Simple Reactangle")
         .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
         .setMappedAtCraetion()
         .create(&resource);
 
-    mVertexBuffer.queueWrite(0, mLineInstance.data(), sizeof(mLineInstance));
-
-    mVertexBuffer2.setSize(sizeof(mLineInstance))
-        .setLabel("A Simple Reactangle2")
-        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
-        .setMappedAtCraetion()
-        .create(&resource);
-
-    mVertexBuffer2.queueWrite(0, mLineInstance2.data(), sizeof(mLineInstance2));
+    mVertexBuffer.queueWrite(0, shape_vertices.data(), sizeof(shape_vertices));
 
     mBindingData.push_back({});
     mBindingData.push_back({});
     mBindingData.reserve(4);
     mBindingData.resize(4);
+
     mBindingData[0] = {};
     mBindingData[0].nextInChain = nullptr;
     mBindingData[0].buffer = mApp->getUniformBuffer().getBuffer();
@@ -151,36 +125,24 @@ ParticleSystem::ParticleSystem(Application* app, const std::string& name, const 
     mBindingData[2].sampler = mApp->mDefaultSampler;
 
     // creating circle fire texture
-    auto& rc = mApp->getRendererResource();
-    // auto fire_texture = std::make_shared<Texture>(rc.device, 200, 200, TextureDimension::TEX_2D);
-    // WGPUTextureView _ = fire_texture->createView();
-    //
-    // fire_texture->getBuffer(0) = GenerateSoftCircleTexture(200);
-    // fire_texture->uploadToGPU(rc.queue);
-    // mApp->mTextureRegistery->addToRegistery("fire texture", fire_texture);
-
-    std::shared_ptr<Texture> fire_texture = nullptr;
-    std::string path = "rc://explosion_atlas.png";
-    fire_texture =
-        Texture::asyncLoadTexture(app->mTextureRegistery, rc, normalizePath(mApp, path).string(), "fire-atlas");
 
     mBindingData[3] = {};
     mBindingData[3].nextInChain = nullptr;
     mBindingData[3].binding = 3;
-    mBindingData[3].textureView = fire_texture->getTextureView();
+    mBindingData[3].textureView = particleTexture->getTextureView();
 
     mBindGroup.create(resource, mBindingData);
 
-    for (size_t i = 0; i < NR_PARTICLES; ++i) {
+    for (size_t i = 0; i < mParticleNumber; ++i) {
         mParticles.push_back({});
     }
     //
-    mParticlesData.reserve(NR_PARTICLES);
-    mParticlesData.resize(NR_PARTICLES);
+    mParticlesData.reserve(mParticleNumber);
+    mParticlesData.resize(mParticleNumber);
     //
     glm::vec3 colorlist[]{{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {0.5, 0.5, 0.0}};
 
-    for (size_t i = 0; i < NR_PARTICLES; ++i) {
+    for (size_t i = 0; i < mParticleNumber; ++i) {
         auto translation = glm::translate(glm::mat4{1.0f}, mParticles[i].position);
         auto rotation = glm::normalize(glm::quat(mParticles[i].rotate));
         auto scale = glm::scale(glm::mat4{1.0}, glm::vec3{0.05});
@@ -199,26 +161,21 @@ void ParticleSystem::setActive(bool active) { mActive = active; }
 
 bool ParticleSystem::isActive() const { return mActive; }
 
-size_t ParticleSystem::lastAddedParticle() {
-    lastAddedIdx = lastAddedIdx % NR_PARTICLES;
+std::optional<int> ParticleSystem::lastAddedParticle() {
+    lastAddedIdx = lastAddedIdx % mParticleNumber;
 
-    if (lastAddedIdx < NR_PARTICLES && mParticles[lastAddedIdx].life < 0.0f) {
-        return lastAddedIdx;
-    }
-    if ((lastAddedIdx + 1 < NR_PARTICLES) && mParticles[lastAddedIdx + 1].life < 0.0f) {
-        return lastAddedIdx + 1;
-    }
-    for (size_t i = 0; i < NR_PARTICLES; ++i) {
+    for (size_t i = 0; i < mParticleNumber; ++i) {
         if (mParticles[i].life < 0.0) {
             lastAddedIdx = i;
             return lastAddedIdx;
         }
     }
 
-    return 0;
+    return std::nullopt;
 }
 
 void ParticleSystem::updateParticleSystem(float dt, bool simulate) {
+    assert(mEmitterSocket != nullptr && "emitter is null");
     mEmitterSocket->calculateTransform();
 
     auto trans = mEmitterSocket->update();
@@ -227,12 +184,14 @@ void ParticleSystem::updateParticleSystem(float dt, bool simulate) {
     getSettings().setSpeedDiretcion(glm::vec3{glm::toMat4(r) * glm::vec4{0.0, 0.0, 1.0, 1.0}});
 
     if (simulate) {
-        lastAddedIdx = lastAddedParticle();
-        if (isActive()) {
-            for (size_t i = 0; i < getSettings().ParticlePerFrame; i++) {
-                lastAddedIdx++;
-                lastAddedIdx %= NR_PARTICLES;
-                mParticles[lastAddedIdx] = mSettings.spawnCallback(this, t);
+        auto query_particle_idx = lastAddedParticle();
+        if (query_particle_idx.has_value()) {
+            lastAddedIdx = query_particle_idx.value();
+            if (isActive()) {
+                for (int i = 0; i < getSettings().ParticlePerFrame; ++i) {
+                    lastAddedIdx %= mParticleNumber;
+                    mParticles[lastAddedIdx++] = mSettings.spawnCallback(this, t, mSettings.mEmitterUserData);
+                }
             }
         }
         simulateParticles(dt);
@@ -256,7 +215,7 @@ void ParticleSystem::executePass() {
 }
 
 void ParticleSystem::simulateParticles(float dt) {
-    mSettings.simulationCallback(this, dt, mParticles, mParticlesData);
+    mSettings.simulationCallback(this, dt, mParticles, mParticlesData, mSettings.mEmitterUserData);
     mInstancingBuffer.queueWrite(0, mParticlesData.data(), mParticlesData.size() * sizeof(ParticleData));
 }
 
@@ -265,26 +224,12 @@ void ParticleSystem::draw(WGPURenderPassEncoder encoder) {
 
     wgpuRenderPassEncoderSetPipeline(encoder, mPipeline->getPipeline());
     wgpuRenderPassEncoderSetVertexBuffer(encoder, 0, mVertexBuffer.getBuffer(), 0, sizeof(mLineInstance));
-    wgpuRenderPassEncoderDraw(encoder, 6, NR_PARTICLES, 0, 0);
+    wgpuRenderPassEncoderDraw(encoder, 6, mParticleNumber, 0, 0);
 }
 
 void ParticleSystem::setEmitterSocket(BoneSocket* emitterSocket) { mEmitterSocket = emitterSocket; }
 
 BoneSocket* ParticleSystem::getEmitterSocket() { return mEmitterSocket; }
-
-ParticleSystemSetting::ParticleSystemSetting(const glm::vec3& speedDirVector, EmitterCallback emitterCb,
-                                             SimulationCallback simCb, const glm::vec2& speedRange,
-                                             const glm::vec2& scaleRange, float lifeTime, float particleSize, int ppf)
-    : mExitVector(speedDirVector),
-      speedRange(speedRange),
-      scaleRange(scaleRange),
-      mLifeTime(lifeTime),
-      mSize(particleSize),
-      ParticlePerFrame(ppf),
-      spawnCallback(emitterCb),
-      simulationCallback(simCb)
-
-{}
 
 ParticleSystemSetting& ParticleSystem::getSettings() { return mSettings; }
 
@@ -340,6 +285,10 @@ void ParticleSystemsManager::userInterface(Application* app) {
             ImGui::DragFloat2("Speed", glm::value_ptr(settings.speedRange), 0.01);
             ImGui::DragFloat2("Scale", glm::value_ptr(settings.scaleRange),
                               ImGui::IsKeyDown(ImGuiKey_LeftShift) ? 0.001 : 0.01);
+            if (ImGui::DragFloat("radius", &settings.mExhaustRadius,
+                                 ImGui::IsKeyDown(ImGuiKey_LeftShift) ? 0.001 : 0.01)) {
+                settings.mExhaustRadius = std::max(0.0f, settings.mExhaustRadius);
+            }
             ImGui::DragFloat2("uvoffset", glm::value_ptr(settings.uvoffset),
                               ImGui::IsKeyDown(ImGuiKey_LeftShift) ? 0.001 : 0.01);
             if (settings.speedRange.y < settings.speedRange.x) {

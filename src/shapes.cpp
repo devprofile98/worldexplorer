@@ -533,16 +533,16 @@ Model& Cylinder::load(std::string name, Application* app, const std::filesystem:
     // glm::ivec4 boneIds{0, 0, 0, 0};
     // glm::vec4 weights{1.0, 0.0, 0.0, 0.0};
     // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
-    int steps = 16;
+    int steps = 32;
     float step_degree = 360.0f / steps;
 
     std::vector<VertexAttributes> points{
-        {{0.0f, 0.0f, -.5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}}};
+        {{0.0f, 0.0f, -.5f}, {0, 0, -1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}}};
 
     for (int i = 0; i < steps; ++i) {
         float d = glm::radians(i * step_degree);
         points.push_back(
-            {{glm::cos(d) / 2.0, glm::sin(d) / 2.0, -.5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
+            {{glm::cos(d) / 2.0, glm::sin(d) / 2.0, -.5f}, {0, 0, -1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
     }
 
     points.push_back({{0.0, 0.0, .5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
@@ -551,6 +551,26 @@ Model& Cylinder::load(std::string name, Application* app, const std::filesystem:
         float d = glm::radians(i * step_degree);
         points.push_back(
             {{glm::cos(d) / 2.0, glm::sin(d) / 2.0, 0.5f}, {0, 0, 1}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0.0f, 0.0f}});
+    }
+
+    for (int i = 0; i < steps; ++i) {
+        float d = glm::radians(i * step_degree);
+        points.push_back({{glm::cos(d) / 2.0, glm::sin(d) / 2.0, -.5f},
+                          {glm::cos(d), glm::sin(d), 0},
+                          {1, 1, 1},
+                          {1, 0, 0},
+                          {0, 1, 0},
+                          {0.0f, 0.0f}});
+    }
+
+    for (int i = 0; i < steps; ++i) {
+        float d = glm::radians(i * step_degree);
+        points.push_back({{glm::cos(d) / 2.0, glm::sin(d) / 2.0, 0.5f},
+                          {glm::cos(d), glm::sin(d), 0},
+                          {1, 1, 1},
+                          {1, 0, 0},
+                          {0, 1, 0},
+                          {0.0f, 0.0f}});
     }
 
     mesh.mVertexData = points;
@@ -576,23 +596,25 @@ Model& Cylinder::load(std::string name, Application* app, const std::filesystem:
     mesh.mIndexData.push_back(steps + 2);
 
     // sides
-    //
-    for (int i = 1; i < steps; ++i) {
+    auto side_points_offset = 2 + 2 * steps;
+
+    mesh.mIndexData.push_back(side_points_offset);
+    mesh.mIndexData.push_back(side_points_offset + steps - 1);
+    mesh.mIndexData.push_back(side_points_offset + steps * 2 - 1);
+
+    for (int i = side_points_offset; i < side_points_offset + steps - 1; ++i) {
         mesh.mIndexData.push_back(i);
         mesh.mIndexData.push_back(i + 1);
-        mesh.mIndexData.push_back(i + steps + 1);
+        mesh.mIndexData.push_back(i + steps);
 
         mesh.mIndexData.push_back(i + 1);
+        mesh.mIndexData.push_back(i + steps);
         mesh.mIndexData.push_back(i + steps + 1);
-        mesh.mIndexData.push_back(i + steps + 2);
     }
-    mesh.mIndexData.push_back(1);
-    mesh.mIndexData.push_back(steps);
-    mesh.mIndexData.push_back(1 + steps + 1);
 
-    mesh.mIndexData.push_back(steps);
-    mesh.mIndexData.push_back(1 + steps + 1);
-    mesh.mIndexData.push_back(steps * 2 + 1);
+    mesh.mIndexData.push_back(side_points_offset + steps);
+    mesh.mIndexData.push_back(side_points_offset + steps * 2 - 1);
+    mesh.mIndexData.push_back(side_points_offset);
 
     min = glm::vec3{-0.5, -0.5, -0.5};
     max = glm::vec3{0.5, 0.5, 0.5};
@@ -665,16 +687,6 @@ Model& Plane::load(std::string name, Application* app, const std::filesystem::pa
     mGlobalMeshTransformationBuffer.queueWrite(0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
 
     auto& mesh = mFlattenMeshes[0];
-
-    // glm::vec3 position;
-    // glm::vec3 normal;
-    // glm::vec3 color;
-    // glm::vec3 tangent;
-    // glm::vec3 biTangent;
-    // glm::vec2 uv;
-    // glm::ivec4 boneIds{0, 0, 0, 0};
-    // glm::vec4 weights{1.0, 0.0, 0.0, 0.0};
-    // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
 
     mesh.mVertexData = {
         {{0.5f, -0.5f, 0.0f}, {0, 1, 0}, {1, 1, 1}, {1, 0, 0}, {0, 0, -1}, {0.0f, 0.0f}},

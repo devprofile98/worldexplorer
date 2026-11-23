@@ -1,6 +1,9 @@
 #ifndef TEST_WGPU_UTILS_H
 #define TEST_WGPU_UTILS_H
 
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -8,8 +11,6 @@
 #include <string>
 #include <vector>
 
-#include <webgpu/webgpu.h>
-#include <webgpu/wgpu.h>
 #include "camera.h"
 #include "glm/ext.hpp"
 #include "glm/glm.hpp"
@@ -159,6 +160,7 @@ std::shared_ptr<Texture> DrawTexturePicker(const char* label, std::shared_ptr<Te
 
 std::filesystem::path normalizePath(Application* app, std::string& path);
 
+std::vector<uint8_t> GenerateSoftCircleTexture(int size);
 class PerfTimer {
     public:
         explicit PerfTimer(std::string_view label);

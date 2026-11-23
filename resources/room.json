@@ -190,6 +190,24 @@
       "position": [-2.5, -5.833000183105469, 0.18400000035762787],
       "quadratic": 1.7999999523162842,
       "type": "point"
+    },
+    {
+      "color": [1.0, 0.0, 0.0],
+      "constant": 1.0,
+      "linear": -1.0,
+      "name": "torch light",
+      "position": [27.996078491210938, 12.595593452453613, 5.488555431365967],
+      "quadratic": 1.7999999523162842,
+      "type": "point"
+    },
+    {
+      "color": [1.0, 0.0, 0.0],
+      "constant": 1.0,
+      "linear": -1.0,
+      "name": "torch light",
+      "position": [28.00136375427246, 12.594367027282715, 5.488555431365967],
+      "quadratic": 1.7999999523162842,
+      "type": "point"
     }
   ],
   "materials": [
@@ -213,6 +231,241 @@
     }
   ],
   "objects": [
+    {
+      "animated": false,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "sofa",
+      "instance": [
+        {
+          "position": [0.0, 0.0, -0.9888782501220703],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        {
+          "position": [
+            -1.163846492767334, 0.6545952558517456, -3.2954440116882324
+          ],
+          "rotation": [90.0, 0.0, -90.0],
+          "scale": [0.699999988079071, 0.699999988079071, 0.699999988079071]
+        }
+      ],
+      "material_props": [
+        {
+          "Top Pillow_003_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Top Pillow_002_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Top Pillow_001_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Sofa Base.001_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Sofa_Wood_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Side Pillow.001_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Side Pillow Base_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Side Pillow_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Seat Pillow_003_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Seat Pillow_002_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Seat Pillow_001_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Back Plate_Sofa Pillows_0": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "sofa",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/sofa.gltf",
+      "physics": null,
+      "rotate": [90.0, -0.0, 0.0],
+      "scale": [0.699999988079071, 0.699999988079071, 0.699999988079071],
+      "socket": null,
+      "translate": [-2.49773907661438, 2.094226598739624, -3.2910969257354736],
+      "type": 0,
+      "visible": true
+    },
+    {
+      "animated": false,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "cube2",
+      "instance": null,
+      "material_props": [
+        {
+          "Cube.001-4": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cube.001-3": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cube.001-2": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cube.001-1": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cube.001-0": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "cube2",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/cube.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
+      },
+      "rotate": [90.0, 82.36673736572266, 90.0],
+      "scale": [0.20000000298023224, 0.20000000298023224, 0.4000000059604645],
+      "socket": null,
+      "translate": [
+        -1.9704334735870361, -0.9583901762962341, -3.4627368450164795
+      ],
+      "type": 0,
+      "visible": true
+    },
+    {
+      "animated": true,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "zombie",
+      "instance": null,
+      "material_props": [
+        {
+          "Mesh_0": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [
+        {
+          "Mesh_0": "zombie skin"
+        }
+      ],
+      "name": "zombie",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/zombie.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
+      },
+      "rotate": [0.0, 0.0, 0.0],
+      "scale": [0.6000000238418579, 0.6000000238418579, 0.6000000238418579],
+      "socket": null,
+      "translate": [
+        11.899999618530273, 20.301437377929688, -1.0520981550216675
+      ],
+      "type": 0,
+      "visible": false
+    },
+    {
+      "animated": false,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "box2",
+      "instance": null,
+      "material_props": [
+        {
+          "Cube.001": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "box2",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/box.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
+      },
+      "rotate": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "socket": null,
+      "translate": [24.049999237060547, 0.0, -19100.619140625],
+      "type": 0,
+      "visible": true
+    },
+    {
+      "animated": true,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "robot",
+      "instance": null,
+      "material_props": [
+        {
+          "Stormtrooper_Stormtroopermat_0.002": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "robot",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/dance2.gltf",
+      "physics": null,
+      "rotate": [90.0, -0.0, 0.0],
+      "scale": [0.10000000149011612, 0.10000000149011612, 0.10000000149011612],
+      "socket": null,
+      "translate": [-1.2000000476837158, 3.200000047683716, -3.26200008392334],
+      "type": 0,
+      "visible": true
+    },
     {
       "animated": false,
       "childrens": [],
@@ -255,78 +508,43 @@
         "enabled": true,
         "type": "dynamic"
       },
-      "rotate": [45.0, 5.000002384185791, -1.7140696400019806e-6],
+      "rotate": [89.7275619506836, 7.855982780456543, 0.28271788358688354],
       "scale": [0.20000000298023224, 0.20000000298023224, 0.4000000059604645],
       "socket": null,
-      "translate": [2.0, 0.0, -1.0],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "tree",
-      "instance": null,
-      "material_props": [
-        {
-          "Tree-1": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Tree-0": {
-            "uv": [1.0, 1.0]
-          }
-        }
+      "translate": [
+        2.0035932064056396, -0.259638249874115, -3.4560587406158447
       ],
-      "materials": [],
-      "name": "tree",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/tree3.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "dynamic"
-      },
-      "rotate": [0.0, 0.0, 0.0],
-      "scale": [2.44, 2.44, 2.44],
-      "socket": null,
-      "translate": [-4.327856540679932, 5.513000011444092, -3.315000057220459],
       "type": 0,
       "visible": true
     },
     {
-      "animated": false,
+      "animated": true,
       "childrens": [],
       "cs": "y",
       "default_clip": "",
       "enabled": true,
-      "id": "oaktree",
+      "id": "tire",
       "instance": null,
       "material_props": [
         {
-          "Tree-1": {
+          "Cube.001": {
             "uv": [1.0, 1.0]
           }
         },
         {
-          "Tree-0": {
+          "Cylinder": {
             "uv": [1.0, 1.0]
           }
         }
       ],
       "materials": [],
-      "name": "oaktree",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/Tree 02/Tree.obj",
-      "physics": {
-        "enabled": true,
-        "type": "dynamic"
-      },
-      "rotate": [0.0, 0.0, 0.0],
-      "scale": [1, 1, 1],
+      "name": "tire",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/tire.gltf",
+      "physics": null,
+      "rotate": [0.0, 0.0, -55.00000762939453],
+      "scale": [0.10000000149011612, 0.10000000149011612, 0.10000000149011612],
       "socket": null,
-      "translate": [-2.327856540679932, 2.513000011444092, 0.0],
+      "translate": [0.699999988079071, 0.4000000059604645, -3.246999979019165],
       "type": 0,
       "visible": true
     },
@@ -372,41 +590,12 @@
         "enabled": true,
         "type": "dynamic"
       },
-      "rotate": [0.0, 0.0, 0.0],
+      "rotate": [171.11434936523438, 6.630421161651611, 36.40745162963867],
       "scale": [0.05000000074505806, 0.05000000074505806, 0.05000000074505806],
       "socket": null,
-      "translate": [0.10000000149011612, 0.0, 0.20000000298023224],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": true,
-      "childrens": [],
-      "cs": "y",
-      "default_clip": "",
-      "enabled": true,
-      "id": "tire",
-      "instance": null,
-      "material_props": [
-        {
-          "Cube.001": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cylinder": {
-            "uv": [1.0, 1.0]
-          }
-        }
+      "translate": [
+        0.08900728821754456, 0.9670506715774536, -3.2376885414123535
       ],
-      "materials": [],
-      "name": "tire",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/tire.gltf",
-      "physics": null,
-      "rotate": [0.0, 0.0, -55.00000762939453],
-      "scale": [0.10000000149011612, 0.10000000149011612, 0.10000000149011612],
-      "socket": null,
-      "translate": [0.699999988079071, 0.4000000059604645, -3.246999979019165],
       "type": 0,
       "visible": true
     },
@@ -480,148 +669,6 @@
       "translate": [
         -0.4830000102519989, 2.0480000972747803, -3.309000015258789
       ],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": true,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "Walk_Loop",
-      "enabled": true,
-      "id": "human",
-      "instance": null,
-      "material_props": [
-        {
-          "Mesh_0": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "human",
-      "path2": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/model2.gltf",
-      "path": "/home/ahmad/Documents/3d/mine3.gltf",
-      "physics": null,
-      "rotate": [0.0, -0.0, -0.0],
-      "scale": [0.5, 0.5, 0.5],
-      "socket": null,
-      "translate": [
-        -0.6660380959510803, 2.791886806488037, -2.4749999046325684
-      ],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "ghamgham",
-      "instance": null,
-      "material_props": [
-        {
-          "Cube": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Plane.002": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Plane.001": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cube.001": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Sphere": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cylinder.003": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cylinder.002": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Plane": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "ghamgham",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/ghamgham.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "dynamic"
-      },
-      "rotate": [0.0, 0.0, 0.0],
-      "scale": [0.10000000149011612, 0.10000000149011612, 0.10000000149011612],
-      "socket": null,
-      "translate": [-2.5, 2.1440000534057617, -3.246999979019165],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "cube2",
-      "instance": null,
-      "material_props": [
-        {
-          "Cube.001-4": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cube.001-3": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cube.001-2": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cube.001-1": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cube.001-0": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "cube2",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/cube.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "dynamic"
-      },
-      "rotate": [0.0, 0.0, 0.0],
-      "scale": [0.20000000298023224, 0.20000000298023224, 0.4000000059604645],
-      "socket": null,
-      "translate": [-2.0, -1.0, -1.0],
       "type": 0,
       "visible": true
     },
@@ -717,96 +764,30 @@
       "visible": true
     },
     {
-      "animated": false,
+      "animated": true,
       "childrens": [],
       "cs": "z",
       "default_clip": "",
       "enabled": true,
-      "id": "sofa",
-      "instance": [
-        {
-          "position": [0.0, 0.0, -0.9888782501220703],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
-        },
-        {
-          "position": [
-            -1.163846492767334, 0.6545952558517456, -3.2954440116882324
-          ],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [0.699999988079071, 0.699999988079071, 0.699999988079071]
-        }
-      ],
+      "id": "human",
+      "instance": null,
       "material_props": [
         {
-          "Top Pillow_003_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Top Pillow_002_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Top Pillow_001_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Sofa Base.001_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Sofa_Wood_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Side Pillow.001_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Side Pillow Base_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Side Pillow_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Seat Pillow_003_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Seat Pillow_002_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Seat Pillow_001_Sofa Pillows_0": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Back Plate_Sofa Pillows_0": {
+          "Mesh_0": {
             "uv": [1.0, 1.0]
           }
         }
       ],
       "materials": [],
-      "name": "sofa",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/sofa.gltf",
+      "name": "human",
+      "path": "/home/ahmad/Documents/3d/mine3.gltf",
       "physics": null,
-      "rotate": [90.0, -0.0, 0.0],
-      "scale": [0.699999988079071, 0.699999988079071, 0.699999988079071],
+      "rotate": [-0.0, -0.0, 142.20071411132813],
+      "scale": [0.5, 0.5, 0.5],
       "socket": null,
-      "translate": [-2.49773907661438, 2.094226598739624, -3.2910969257354736],
+      "translate": [
+        -1.543501853942871, 0.8976929187774658, -3.2033543586730957
+      ],
       "type": 0,
       "visible": true
     },
@@ -816,21 +797,154 @@
       "cs": "z",
       "default_clip": "",
       "enabled": true,
-      "id": "cube",
+      "id": "box",
       "instance": null,
       "material_props": [
         {
-          "Cube.001-4": {
+          "Cube.001": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "box",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/box.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
+      },
+      "rotate": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "socket": null,
+      "translate": [17.987157821655273, 0.0, 0.0],
+      "type": 0,
+      "visible": false
+    },
+    {
+      "animated": true,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": false,
+      "id": "dragon",
+      "instance": null,
+      "material_props": [
+        {
+          "Mesh_0": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "dragon",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/dragon.gltf",
+      "physics": null,
+      "rotate": [0.0, -0.0, 66.0018081665039],
+      "scale": [1.0, 1.0, 1.0],
+      "socket": null,
+      "translate": [21.382600784301758, 3.359077215194702, -8324.9794921875],
+      "type": 0,
+      "visible": true
+    },
+    {
+      "animated": false,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": false,
+      "id": "torch",
+      "instance": null,
+      "material_props": [
+        {
+          "Cylinder.003": {
             "uv": [1.0, 1.0]
           }
         },
         {
-          "Cube.001-3": {
+          "Cylinder.002": {
             "uv": [1.0, 1.0]
           }
         },
         {
-          "Cube.001-2": {
+          "Cylinder.001": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cylinder": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "torch",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/torch.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
+      },
+      "rotate": [2.84918475151062, -2.533365488052368, 57.1688117980957],
+      "scale": [0.02999999187886715, 0.03000001050531864, 0.030000004917383194],
+      "socket": null,
+      "translate": [27.99984359741211, 12.599823951721191, 5.403543949127197],
+      "type": 0,
+      "visible": true
+    },
+    {
+      "animated": true,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "jp",
+      "instance": null,
+      "material_props": [
+        {
+          "Torus.001-3": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Torus.001-2": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Torus.001-1": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Torus.001-0": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "jp",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/jetpack2.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
+      },
+      "rotate": [1.4179270267486572, -0.37989193201065063, 10.376866340637207],
+      "scale": [0.09999999403953552, 0.10000001639127731, 0.10000002384185791],
+      "socket": null,
+      "translate": [20.229644775390625, 2.222968339920044, -0.769249677658081],
+      "type": 0,
+      "visible": true
+    },
+    {
+      "animated": false,
+      "childrens": [],
+      "cs": "z",
+      "default_clip": "",
+      "enabled": true,
+      "id": "sword",
+      "instance": null,
+      "material_props": [
+        {
+          "Sphere": {
             "uv": [1.0, 1.0]
           }
         },
@@ -846,42 +960,27 @@
         }
       ],
       "materials": [],
-      "name": "cube",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/cube.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "dynamic"
-      },
-      "rotate": [45.0, 45.000003814697266, -1.9318691556691192e-5],
-      "scale": [0.20000000298023224, 0.20000000298023224, 1.0],
-      "socket": null,
-      "translate": [0.0, 0.0, -1.0],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": true,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "robot",
-      "instance": null,
-      "material_props": [
-        {
-          "Stormtrooper_Stormtroopermat_0.002": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "robot",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/dance2.gltf",
+      "name": "sword",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/sword.gltf",
       "physics": null,
-      "rotate": [90.0, -0.0, 0.0],
-      "scale": [0.10000000149011612, 0.10000000149011612, 0.10000000149011612],
-      "socket": null,
-      "translate": [-1.2000000476837158, 3.200000047683716, -3.26200008392334],
+      "rotate": [-104.29481506347656, -6.603898048400879, -140.24281311035156],
+      "scale": [
+        0.01000000350177288, 0.009999999776482582, 0.010000001639127731
+      ],
+      "socket": {
+        "bone_name": "DEF-spine001",
+        "model_name": "human",
+        "offset": {
+          "rotate": [
+            -1.6500003337860107, 1.479999303817749, 1.7399994134902954
+          ],
+          "scale": [
+            0.019999999552965164, 0.019999999552965164, 0.019999999552965164
+          ],
+          "translate": [0.1599999964237213, 0.10000000149011612, 0.0]
+        }
+      },
+      "translate": [-1.612009048461914, 0.9310811161994934, -2.66406512260437],
       "type": 0,
       "visible": true
     },
@@ -939,9 +1038,9 @@
       "name": "pistol",
       "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/pistol/scene.gltf",
       "physics": null,
-      "rotate": [35.88191604614258, 69.90261840820313, -15.606586456298828],
+      "rotate": [34.30916213989258, 69.94780731201172, 132.92530822753906],
       "scale": [
-        0.005000001285225153, 0.005000000353902578, 0.004999999888241291
+        0.02500000223517418, 0.025000005960464478, 0.025000007823109627
       ],
       "socket": {
         "bone_name": "DEF-spine001",
@@ -955,7 +1054,7 @@
         }
       },
       "translate": [
-        -0.6612125039100647, 2.8084800243377686, -2.386721134185791
+        -1.6027153730392456, 0.8358122706413269, -2.7627439498901367
       ],
       "type": 0,
       "visible": true
@@ -966,11 +1065,21 @@
       "cs": "z",
       "default_clip": "",
       "enabled": true,
-      "id": "sword",
+      "id": "cube",
       "instance": null,
       "material_props": [
         {
-          "Sphere": {
+          "Cube.001-4": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cube.001-3": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Cube.001-2": {
             "uv": [1.0, 1.0]
           }
         },
@@ -986,24 +1095,17 @@
         }
       ],
       "materials": [],
-      "name": "sword",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/sword.gltf",
-      "physics": null,
-      "rotate": [31.04917335510254, -4.02214241027832, 163.0219268798828],
-      "scale": [
-        0.0020000007934868336, 0.0020000000949949026, 0.0020000007934868336
-      ],
-      "socket": {
-        "bone_name": "DEF-spine001",
-        "model_name": "human",
-        "offset": {
-          "rotate": [-1.65, 1.48, 1.74],
-          "scale": [0.02, 0.02, 0.02],
-          "translate": [0.16, 0.1, 0.0]
-        }
+      "name": "cube",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/cube.gltf",
+      "physics": {
+        "enabled": true,
+        "type": "dynamic"
       },
+      "rotate": [90.00009155273438, -59.88982391357422, 0.000435681693488732],
+      "scale": [0.20000000298023224, 0.20000000298023224, 1.0],
+      "socket": null,
       "translate": [
-        -0.6912139058113098, 2.8085780143737793, -2.397470474243164
+        -0.4711858332157135, -0.26698794960975647, -3.097379684448242
       ],
       "type": 0,
       "visible": true
@@ -1039,9 +1141,9 @@
       "name": "ak47",
       "path": "/home/ahmad/Downloads/3D/Ak_47/Ak-47.obj",
       "physics": null,
-      "rotate": [0.12726204097270966, -49.0786247253418, 170.8806915283203],
+      "rotate": [2.489075183868408, -49.38112258911133, -40.89983367919922],
       "scale": [
-        0.0002000000240514055, 0.00020000003860332072, 0.00019999999494757503
+        0.0009999999310821295, 0.0010000001639127731, 0.0009999996982514858
       ],
       "socket": {
         "bone_name": "DEF-neck",
@@ -1057,64 +1159,8 @@
         }
       },
       "translate": [
-        -0.6702967882156372, 2.8127593994140625, -2.3510618209838867
+        -1.5769418478012085, 0.7922598123550415, -2.585191249847412
       ],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "terrain",
-      "instance": null,
-      "material_props": [
-        {
-          "plane": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "terrain",
-      "path": "",
-      "physics": {
-        "enabled": true,
-        "method": "mesh",
-        "type": "static"
-      },
-      "rotate": [0.0, -0.0, 0.0],
-      "scale": [1.0, 1.0, 1.0],
-      "socket": null,
-      "translate": [0.0, 0.0, 0.0],
-      "type": 1,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "y",
-      "default_clip": "",
-      "enabled": true,
-      "id": "chair",
-      "instance": null,
-      "material_props": [
-        {
-          "chair": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "chair",
-      "path": "/home/ahmad/Documents/project/cpp/shm/examples/basic-scene/assets/models/chair.obj",
-      "physics": null,
-      "rotate": [0, 0, 0.0],
-      "scale": [1.0, 1.0, 1.0],
-      "socket": null,
-      "translate": [-3.0555660724639893, 0.0, -3.2603230476379395],
       "type": 0,
       "visible": true
     },
@@ -1138,15 +1184,14 @@
       "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/tower.obj",
       "physics": {
         "enabled": true,
-        "method": "mesh",
-        "type": "static"
+        "type": "dynamic"
       },
       "rotate": [0.0, 0.0, 0.0],
       "scale": [0.8999999761581421, 0.8999999761581421, 0.8999999761581421],
       "socket": null,
       "translate": [28.03162956237793, 12.699999809265137, -1.2425129413604736],
       "type": 0,
-      "visible": true
+      "visible": false
     },
     {
       "animated": false,
@@ -1154,161 +1199,34 @@
       "cs": "z",
       "default_clip": "",
       "enabled": true,
-      "id": "box",
+      "id": "ghamgham",
       "instance": null,
       "material_props": [
-        {
-          "Cube.001": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "box",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/box.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "kinematic"
-      },
-      "rotate": [0.0, 0.0, 0.0],
-      "scale": [1.0, 1.0, 1.0],
-      "socket": null,
-      "translate": [17.987157821655273, 0.0, 0.0],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "box2",
-      "instance": null,
-      "material_props": [
-        {
-          "Cube.001": {
-            "uv": [1.0, 1.0]
-          }
-        }
-      ],
-      "materials": [],
-      "name": "box2",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/box.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "dynamic"
-      },
-      "rotate": [0.0, 0.0, 0.0],
-      "scale": [1.0, 1.0, 1.0],
-      "socket": null,
-      "translate": [24.05, 0.0, 0.0],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": true,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "jp",
-      "instance": null,
-      "material_props": [
-        {
-          "Cylinder": {
-            "uv": [1.0, 1.0]
-          }
-        },
         {
           "Cube": {
             "uv": [1.0, 1.0]
           }
-        }
-      ],
-      "materials": [],
-      "name": "jp",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/jetpack2.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "kinematic",
-        "sensor": true
-      },
-      "rotate": [1.417934775352478, -0.3798929452896118, 10.37686538696289],
-      "scale": [0.09999999403953552, 0.10000001639127731, 0.10000002384185791],
-      "socket": null,
-      "translate": [20.229806900024414, 2.223848581314087, -0.77],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": true,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "Idle",
-      "enabled": true,
-      "id": "dragon",
-      "instance": null,
-      "material_props": [
+        },
         {
-          "Mesh_0": {
+          "Plane.002": {
             "uv": [1.0, 1.0]
           }
-        }
-      ],
-      "materials": [],
-      "name": "dragon",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/dragon.gltf",
-      "physics": null,
-      "rotate": [-6.39998722076416, 2.1344341405438172e-7, 102.0999984741211],
-      "scale": [1.0, 1.0, 1.0],
-      "socket": null,
-      "translate": [28.100000381469727, -43.900001525878906, 0.800000011920929],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": true,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "Zombie_Idle_Loop",
-      "enabled": true,
-      "id": "zombie",
-      "instance": null,
-      "material_props": [
+        },
         {
-          "meshes[0]": {
+          "Plane.001": {
             "uv": [1.0, 1.0]
           }
-        }
-      ],
-      "materials": [
+        },
         {
-          "Mesh_0": "zombie skin"
-        }
-      ],
-      "name": "zombie",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/zombie.gltf",
-      "physics": {
-        "enabled": true,
-        "type": "static"
-      },
-      "rotate": [0.0, -0.0, 0.0],
-      "scale": [0.6000000238418579, 0.6000000238418579, 0.6000000238418579],
-      "socket": null,
-      "translate": [11.899999618530273, 20.299999237060547, -1.5],
-      "type": 0,
-      "visible": true
-    },
-    {
-      "animated": false,
-      "childrens": [],
-      "cs": "z",
-      "default_clip": "",
-      "enabled": true,
-      "id": "torch",
-      "instance": null,
-      "material_props": [
+          "Cube.001": {
+            "uv": [1.0, 1.0]
+          }
+        },
+        {
+          "Sphere": {
+            "uv": [1.0, 1.0]
+          }
+        },
         {
           "Cylinder.003": {
             "uv": [1.0, 1.0]
@@ -1320,49 +1238,54 @@
           }
         },
         {
-          "Cylinder.001": {
-            "uv": [1.0, 1.0]
-          }
-        },
-        {
-          "Cylinder": {
+          "Plane": {
             "uv": [1.0, 1.0]
           }
         }
       ],
       "materials": [],
-      "name": "torch",
-      "path": "/home/ahmad/Documents/project/cpp/wgputest/resources/torch.gltf",
+      "name": "ghamgham",
+      "path": "/home/ahmad/Documents/project/cpp/wgputest/build/.././resources/ghamgham.gltf",
       "physics": {
         "enabled": true,
-        "type": "kinematic",
-        "sensor": true
+        "type": "dynamic"
       },
-      "rotate": [2.849189043045044, -2.533364772796631, 57.16878890991211],
-      "scale": [0.02999999187886715, 0.03000001050531864, 0.030000004917383194],
-      "socket2": {
-        "bone_name": "DEF-handL",
-        "model_name": "human",
-        "offset": {
-          "rotate": [0.0, -0.0, 0.0],
-          "scale": [
-            0.05999999865889549, 0.05999999865889549, 0.05999999865889549
-          ],
-          "translate": [
-            0.05000000074505806, 0.07000000029802322, 0.07999999821186066
-          ]
-        }
-      },
+      "rotate": [
+        -5.50745699001709e-6, -0.0008800830692052841, -0.17028933763504028
+      ],
+      "scale": [0.10000000149011612, 0.10000000149011612, 0.10000000149011612],
       "socket": null,
-      "translate": [28, 12.6, 5.4],
+      "translate": [
+        -2.5003345012664795, 2.222917318344116, -3.2035019397735596
+      ],
       "type": 0,
       "visible": true
-    }
-  ],
-  "textures": [
+    },
     {
-      "name": "explosion_atlas",
-      "path": "rc://explosion_atlas.png"
+      "animated": false,
+      "childrens": [],
+      "cs": "y",
+      "default_clip": "",
+      "enabled": true,
+      "id": "chair",
+      "instance": null,
+      "material_props": [
+        {
+          "chair": {
+            "uv": [1.0, 1.0]
+          }
+        }
+      ],
+      "materials": [],
+      "name": "chair",
+      "path": "/home/ahmad/Documents/project/cpp/shm/examples/basic-scene/assets/models/chair.obj",
+      "physics": null,
+      "rotate": [0.0, -0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "socket": null,
+      "translate": [-3.0555660724639893, 0.0, -3.2603230476379395],
+      "type": 0,
+      "visible": true
     }
   ]
 }

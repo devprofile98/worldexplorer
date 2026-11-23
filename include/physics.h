@@ -40,6 +40,12 @@ enum MotionType : uint8_t {
     Dynamic,
 };
 
+enum class PhysicGenMethod {
+    AABB = 0,
+    MESH = 1,
+    CUSTOM = 2,
+};
+
 enum ColliderType {
     Box = 0,
     Capsule = 1,
@@ -47,17 +53,43 @@ enum ColliderType {
     Compound,
 };
 
+constexpr std::string_view to_string(MotionType m) {
+    switch (m) {
+        case MotionType::Static:
+            return "static";
+        case MotionType::Kinematic:
+            return "kinematic";
+        case MotionType::Dynamic:
+            return "dynamic";
+    }
+    return "unknown";
+}
+
+constexpr std::string_view to_string(PhysicGenMethod m) {
+    switch (m) {
+        case PhysicGenMethod::AABB:
+            return "aabb";
+        case PhysicGenMethod::MESH:
+            return "mesh";
+        case PhysicGenMethod::CUSTOM:
+            return "custom";
+    }
+    return "unknown";
+}
+
 struct PhysicsComponent {
         PhysicsComponent(JPH::BodyID id);
         virtual ~PhysicsComponent() = default;
         virtual void onContactAdded(Model* self, Model* other);
         virtual void onContactRemoved(Model* self, Model* other);
         std::pair<glm::vec3, glm::quat> getPositionAndRotation() const;
+        MotionType getMotionType() const;
 
         JPH::BodyID bodyId;
         ColliderType colliderType = ColliderType::Box;
         std::optional<LineGroup> mDebugLines = std::nullopt;
         glm::vec3 localOffset{0.0f};
+        PhysicGenMethod genMethod = PhysicGenMethod::AABB;
 };
 
 namespace physics {
@@ -78,6 +110,8 @@ PhysicsComponent* CreatePhysicsBox(const glm::vec3& localoffset, const glm::vec3
                                    glm::vec3& world_bottom_position, MotionType motionType, void* userData);
 
 PhysicsComponent* CreatePhysicsCapsule(const glm::vec3& center, float halfHeight, float radius, void* userData);
+PhysicsComponent* CreatePhysicsCylinder(const glm::vec3& center, float halfHeight, float radius, MotionType motionType,
+                                        void* userData);
 
 JPH::Body* createPhysicFromShape(const std::vector<uint32_t> indices, const std::vector<VertexAttributes>& vertices,
                                  const glm::mat4& transformMatrix);

@@ -35,6 +35,7 @@
 #include "Jolt/Physics/Body/MotionType.h"
 #include "Jolt/Physics/Collision/CastResult.h"
 #include "Jolt/Physics/Collision/RayCast.h"
+#include "Jolt/Physics/Collision/Shape/CylinderShape.h"
 #include "Jolt/Physics/Collision/Shape/MeshShape.h"
 #include "Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h"
 #include "Jolt/Physics/Collision/Shape/ScaledShape.h"
@@ -55,11 +56,17 @@
 #include "shapes.h"
 #include "utils.h"
 
+static JPH::PhysicsSystem physicsSystem;
+
 void PhysicsComponent::onContactAdded(Model* self, Model* other) {}
 void PhysicsComponent::onContactRemoved(Model* self, Model* other) {}
 
 std::pair<glm::vec3, glm::quat> PhysicsComponent::getPositionAndRotation() const {
     return physics::getPositionAndRotationyId(bodyId);
+}
+MotionType PhysicsComponent::getMotionType() const {
+    JPH::BodyInterface& bi = physicsSystem.GetBodyInterface();
+    return static_cast<MotionType>(bi.GetMotionType(bodyId));
 }
 
 PhysicsComponent::PhysicsComponent(JPH::BodyID id) : bodyId(id) {}
@@ -168,7 +175,6 @@ static ObjectLayerPairFilterImpl sObjectLayerPairFilter;
 static TempAllocatorImpl* temp_allocator;
 static JobSystemThreadPool* job_system;
 
-static PhysicsSystem physicsSystem;
 static BodyID boxBodyID;
 
 JPH::Vec3 toJolt(const glm::vec3 vec) { return {vec.x, vec.z, vec.y}; }
@@ -373,6 +379,7 @@ PhysicsComponent* CreatePhysicsBox(const glm::vec3& localoffset, const glm::vec3
                                   Quat::sIdentity(), static_cast<EMotionType>(motionType),
                                   motionType == MotionType::Static ? Layers::NON_MOVING : Layers::MOVING);
     settings.mUserData = reinterpret_cast<uint64_t>(userData);
+    settings.mMassPropertiesOverride.mMass = 1.0f;
 
     BodyInterface& bi = physicsSystem.GetBodyInterface();
     Body* body = bi.CreateBody(settings);
@@ -382,27 +389,33 @@ PhysicsComponent* CreatePhysicsBox(const glm::vec3& localoffset, const glm::vec3
     return comp;
 }
 
-// PhysicsComponent* CreatePhysicsCapsule(const glm::vec3& localoffset, const glm::vec3& model_half_extents,
-//                                        glm::vec3& world_bottom_position, void* userData) {
 PhysicsComponent* CreatePhysicsCapsule(const glm::vec3& center, float halfHeight, float radius, void* userData) {
-    // auto local_pivot_offset = localoffset;glm::vec3{0.0f, 0.0, model_half_extents.z};
-    // auto local_pivot_offset = localoffset;
-    // auto local_pivot_offset = model_half_extents - world_bottom_position;  // glm::vec3{0.0f, model_half_extents.y,
-    // 0.0};
-
     Ref<Shape> shape = createCapsuleShape(halfHeight, radius);
-
-    // Put the body's COM at the correct world position.
-    // Vec3 body_com_pos = toJolt(world_bottom_position + local_pivot_offset);
 
     BodyCreationSettings settings(shape, toJolt(center), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
     settings.mUserData = reinterpret_cast<uint64_t>(userData);
+    settings.mMassPropertiesOverride.mMass = 1.0f;
 
     BodyInterface& bi = physicsSystem.GetBodyInterface();
     Body* body = bi.CreateBody(settings);
     bi.AddBody(body->GetID(), EActivation::Activate);
     PhysicsComponent* comp = new PhysicsComponent{body->GetID()};
-    // comp->localOffset = local_pivot_offset;
+    return comp;
+}
+
+PhysicsComponent* CreatePhysicsCylinder(const glm::vec3& center, float halfHeight, float radius, MotionType motionType,
+                                        void* userData) {
+    Ref<Shape> shape = new CylinderShape(halfHeight, radius);
+
+    BodyCreationSettings settings(shape, toJolt(center), Quat::sIdentity(), static_cast<EMotionType>(motionType),
+                                  motionType == MotionType::Static ? Layers::NON_MOVING : Layers::MOVING);
+    settings.mUserData = reinterpret_cast<uint64_t>(userData);
+    settings.mMassPropertiesOverride.mMass = 1.0f;
+
+    BodyInterface& bi = physicsSystem.GetBodyInterface();
+    Body* body = bi.CreateBody(settings);
+    bi.AddBody(body->GetID(), EActivation::Activate);
+    PhysicsComponent* comp = new PhysicsComponent{body->GetID()};
     return comp;
 }
 
@@ -547,6 +560,7 @@ Body* createPhysicFromShape(const std::vector<uint32_t> indices, const std::vect
 
     BodyCreationSettings body_settings(shape, RVec3(0, 0, 0), Quat::sIdentity(), EMotionType::Static,
                                        Layers::NON_MOVING);
+    body_settings.mMassPropertiesOverride.mMass = 1.0f;
 
     BodyInterface& body_interface = physicsSystem.GetBodyInterface();
     Body* body = body_interface.CreateBody(body_settings);
@@ -616,10 +630,10 @@ Body* createPhysicFromShape(const glm::vec3& inPos, const glm::quat& inRot, Moti
     // create a scaled shape setting for objects with uniformly scaled shapes
     BodyCreationSettings body_settings(new ScaledShapeSettings(compound_shpae, Vec3::sReplicate(inUniformScale)),
                                        toJolt(inPos), toJolt(inRot), static_cast<EMotionType>(motionType),
-                                       Layers::NON_MOVING);
+                                       motionType == MotionType::Static ? Layers::NON_MOVING : Layers::MOVING);
 
     body_settings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
-    body_settings.mMassPropertiesOverride.mMass = 10.0f;
+    body_settings.mMassPropertiesOverride.mMass = 1.0f;
 
     BodyInterface& body_interface = physicsSystem.GetBodyInterface();
     Body* body = body_interface.CreateBody(body_settings);

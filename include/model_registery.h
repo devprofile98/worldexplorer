@@ -28,7 +28,6 @@ class InputHandler {
         virtual void handleMouseClick(BaseModel* model, MouseEvent event);
         virtual void handleMouseScroll(BaseModel* model, MouseEvent event);
         virtual void handleAttachedCamera(BaseModel* model, Camera* camera);
-        // virtual void update(BaseModel* model, float dt);
         virtual glm::vec3 getForward();
         virtual BaseModel* getWeapon();
 
@@ -40,7 +39,7 @@ enum class PawnType : uint16_t {
     Undefind = 0,
     Weapon = 1,
     Interactable = 2,
-
+    Environment = 3,
 };
 
 class PawnBehaviour {
@@ -69,12 +68,6 @@ struct LoadModelResult {
         ModelVisibility visibility;
 };
 
-// class QueryMakerModel {
-//     public:
-//         Model* model;
-//         virtual void onSuccess(Model* model) { std::cout << "123455\n"; };
-// };
-
 class IModel {
     public:
         virtual Model* getModel() = 0;
@@ -94,6 +87,7 @@ class ModelRegistry {
         void registerInputHandler(const std::string& name, InputHandler* inputHandler);
         void registerBehaviour(const std::string& name, PawnBehaviour* behaviour);
         void tick(Application* app);
+        bool everythingLoaded() const;
 
         std::unordered_map<std::string, FactoryFunc> factories;
         ModelContainer& getLoadedModel(ModelVisibility visibility);
@@ -107,8 +101,6 @@ class ModelRegistry {
         std::unordered_map<std::string, PawnBehaviour*> pawnBehaviourMap;
 
         struct ModelWaiters {
-                // QueryMakerModel* model;
-                // Model* model;
                 std::string queriedModel;
                 std::function<void(Model*, void*)> onSuccess;
                 void* cbArgs;

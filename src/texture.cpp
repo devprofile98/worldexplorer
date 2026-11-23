@@ -26,11 +26,17 @@ namespace {
 void loaderCallback(TextureLoader*, TextureLoader::LoadRequest* request) {
     // Heavy work: read file + generate mipmaps on CPU
     request->baseTexture->writeBaseTexture(request->path);
+    if (request->onLoadCallback) {
+        request->onLoadCallback(request->baseTexture, request->userData);
+        // std::cout << ":::::::::::::::::::::::::::::::::::::; " << request->baseTexture->isTransparent() << std::endl;
+    }
+    // usercallback(nullptr);
 }
 }  // namespace
 
 std::shared_ptr<Texture> Texture::asyncLoadTexture(Registery<std::string, Texture>* registery, RendererResource& rc,
-                                                   std::string path, const std::string& name) {
+                                                   std::string path, const std::string& name,
+                                                   TextureLoader::OnLoadCallback onLoad, void* userData) {
     if (no_texture) {
         auto default_normal = registery->get("default normal");
         if (default_normal) {
@@ -46,7 +52,7 @@ std::shared_ptr<Texture> Texture::asyncLoadTexture(Registery<std::string, Textur
     texture->setName(name);
 
     // queue async load
-    auto future = registery->mLoader.loadAsync(path, rc.queue, texture, loaderCallback);
+    auto future = registery->mLoader.loadAsync({path, {}, rc.queue, texture, loaderCallback, onLoad, userData});
 
     registery->addToRegistery(path, texture);
 
@@ -55,7 +61,7 @@ std::shared_ptr<Texture> Texture::asyncLoadTexture(Registery<std::string, Textur
     if (texture_view == nullptr) {
         std::cout << std::format("Failed to create view for at {}\n", path);
     } else {
-        std::cout << std::format("Successfully loaded texture at {}\n", path);
+        std::cout << std::format("Successfully created texture at {}\n", path);
     }
     return texture;
 }
@@ -133,6 +139,7 @@ void Texture::writeBaseTexture(const std::filesystem::path& path, uint32_t exten
             mHasAlphaChannel = true;
         }
     }
+    std::cout << "$$$$$$$$$$$$$$4 Texture at " << path.string() << " Alpha " << mHasAlphaChannel << std::endl;
 
     stbi_image_free(pixel_data);
 }
@@ -537,13 +544,8 @@ TextureLoader::~TextureLoader() {
     for (auto& w : workers) w.join();
 }
 
-std::future<std::shared_ptr<Texture>> TextureLoader::loadAsync(const std::string& path, WGPUQueue queue,
-                                                               std::shared_ptr<Texture> baseTexture,
-                                                               std::function<void(TextureLoader*, LoadRequest*)> cb,
-                                                               void* userData) {
-    LoadRequest req{path, {}, queue, baseTexture, cb, userData};
+std::future<std::shared_ptr<Texture>> TextureLoader::loadAsync(TextureLoader::LoadRequest req) {
     std::future<std::shared_ptr<Texture>> future = req.promise.get_future();
-
     {
         std::lock_guard<std::mutex> lock(queueMutex);
         requests.push(std::move(req));

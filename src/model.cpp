@@ -5,6 +5,7 @@
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 
+#include <algorithm>
 #include <assimp/Importer.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -310,6 +311,11 @@ void loaderCallback(TextureLoader::LoadRequest* request) {
 void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, unsigned int meshId,
                         const glm::mat4& globalTransform) {
     aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
+    {
+        float opacity = 1.0f;
+        material->Get(AI_MATKEY_OPACITY, opacity);
+        std::cout << ")))))))))))))))))))) Opacity for this mesh is " << opacity << std::endl;
+    }
     std::map<size_t, std::vector<std::pair<size_t, float>>> vertex_weights;
     mFlattenMeshes[mMeshNumber] = {};
     size_t index_offset = mFlattenMeshes[mMeshNumber].mVertexData.size();
@@ -442,11 +448,14 @@ void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, un
                 pos += 1;                           // move past the inserted space
             }
 
-            auto texture =
-                Texture::asyncLoadTexture(app->mTextureRegistery, app->getRendererResource(), texture_path, "");
+            auto texture = Texture::asyncLoadTexture(
+                app->mTextureRegistery, app->getRendererResource(), texture_path, "",
+                [](std::shared_ptr<Texture> texture, void* arg) {
+                    reinterpret_cast<Mesh*>(arg)->isTransparent = texture->isTransparent();
+                },
+                (void*)&mmesh);
             if (texture != nullptr) {
                 *target = texture;
-                mmesh.isTransparent = (*target)->isTransparent();
                 setTransparent(mmesh.isTransparent);
             }
         }
@@ -602,9 +611,9 @@ size_t BaseModel::getVertexCount() const { return mFlattenMeshes.at(0).mVertexDa
 Buffer BaseModel::getIndexBuffer() { return mIndexBuffer; }
 
 void BaseModel::setTransparent(bool value) {
-    for (auto& [mat_id, mesh] : mFlattenMeshes) {
-        mesh.isTransparent = value;
-    }
+    // for (auto& [mat_id, mesh] : mFlattenMeshes) {
+    //     mesh.isTransparent = value;
+    // }
     mIsTransparent = value;
 }
 
@@ -838,6 +847,7 @@ void Model::internalDraw(Application* app, WGPURenderPassEncoder encoder, Node* 
         return;
     }
 
+    std::reverse(node->mMeshIndices.begin(), node->mMeshIndices.end());
     for (auto& mid : node->mMeshIndices) {
         auto& mesh = mFlattenMeshes[mid];
 
@@ -1095,6 +1105,7 @@ void Model::userInterface() {
             ImGui::Text("%s", mesh.mName.c_str());
             ImGui::Separator();
             auto vis = mesh.getVisible();
+            ImGui::Text("This mesh has %s", mesh.isTransparent ? "alpha" : "no alpha");
             if (ImGui::Checkbox("is Visible", &vis)) {
                 mesh.setVisible(vis);
             }
@@ -1471,6 +1482,17 @@ void Model::userInterface() {
                 mPhysicComponent = physics::CreatePhysicsBox(physic_offset, half_extent, mTransform.getPosition(),
                                                              MotionType::Static, this);
             }
+
+            if (ImGui::Button("Generate Dynamic AABB Cylinder")) {
+                auto [min, max] = getPhysicsAABB();
+
+                auto center = (min + max) * 0.5f;
+                auto physic_offset = center - mTransform.getPosition();
+                std::cout << "The Physic offset is " << glm::to_string(physic_offset) << std::endl;
+                auto half_extent = (max - min) * 0.5f;
+                mPhysicComponent = physics::CreatePhysicsBox(physic_offset, half_extent, mTransform.getPosition(),
+                                                             MotionType::Dynamic, this);
+            }
         } else {
             ImGui::Text("Has physics type: %d", mPhysicComponent->colliderType);
             ImGui::Text("Has physics already!");
@@ -1485,7 +1507,11 @@ void Model::userInterface() {
         }
     }
     if (ImGui::CollapsingHeader("Properties")) {
-        mBehaviour->UI(this, 0);
+        if (mBehaviour != nullptr) {
+            mBehaviour->UI(this, 0);
+        } else {
+            ImGui::Text("No behaviour for %s", getName().c_str());
+        }
     }
 }
 #endif  // DEVELOPMENT_BUILD
