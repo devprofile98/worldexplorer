@@ -72,7 +72,7 @@ WGPURenderPassDescriptor* RenderPass::init() {
 /////////////////////////////////
 /////////////////////////////////
 ///
-NewRenderPass::NewRenderPass(const std::string& name) : mName(name) {}
+// NewRenderPass::NewRenderPass(const std::string& name) : mName(name) {}
 
 NewRenderPass& NewRenderPass::setColorAttachment(const ColorAttachment& attachment) {
     mColorAttachment = attachment;
@@ -90,7 +90,12 @@ WGPURenderPassDescriptor* NewRenderPass::init() {
     mRenderPassDesc.colorAttachmentCount = 1;
     mRenderPassDesc.colorAttachments = mColorAttachment.get();
 
-    mRenderPassDesc.depthStencilAttachment = mDepthStencilAttachment.get();
+    if (mDepthStencilAttachment.has_value()) {
+        mRenderPassDesc.depthStencilAttachment = mDepthStencilAttachment.value().get();
+    } else {
+        mRenderPassDesc.depthStencilAttachment = nullptr;
+    }
+
     mRenderPassDesc.timestampWrites = nullptr;
     mRenderPassDesc.occlusionQuerySet = nullptr;
     return &mRenderPassDesc;
@@ -98,10 +103,10 @@ WGPURenderPassDescriptor* NewRenderPass::init() {
 
 void NewRenderPass::beginPass(NewRenderPass* renderPass, WGPUCommandEncoder encoder,
                               std::function<void(WGPURenderPassEncoder encoder)> drawFunc) {
-    WGPURenderPassEncoder terrain_pass_encoder =
+    WGPURenderPassEncoder render_pass_encoder =
         wgpuCommandEncoderBeginRenderPass(encoder, &renderPass->mRenderPassDesc);
 
-    drawFunc(terrain_pass_encoder);
+    drawFunc(render_pass_encoder);
 
-    wgpuRenderPassEncoderRelease(terrain_pass_encoder);
+    wgpuRenderPassEncoderRelease(render_pass_encoder);
 }

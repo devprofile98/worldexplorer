@@ -2,6 +2,8 @@
 
 #include <webgpu/webgpu.h>
 
+#include <cassert>
+
 #include "rendererResource.h"
 #include "shader.h"
 #include "wgpu_utils.h"
@@ -38,8 +40,8 @@ WGPURenderPassDescriptor createRenderPassDescriptor(WGPUTextureView colorAttachm
     return render_pass_descriptor;
 }
 
-Pipeline::Pipeline(Application* app, std::vector<WGPUBindGroupLayout> bindGroupLayout, std::string name)
-    : mApp(app), mPipelineName(name), mDescriptor({}), mBindGroupLayouts(bindGroupLayout) {}
+Pipeline::Pipeline(std::vector<WGPUBindGroupLayout> bindGroupLayout, std::string name)
+    : mPipelineName(name), mDescriptor({}), mBindGroupLayouts(bindGroupLayout) {}
 
 Pipeline& Pipeline::createPipeline(const RendererResource& resource) {
     WGPUPipelineLayoutDescriptor pipeline_layout_descriptor = {};
@@ -73,10 +75,13 @@ Pipeline& Pipeline::defaultConfiguration(const RendererResource& resource, WGPUT
 
 ) {
     // 0 - Load Default shader
-
-    std::cout << "Defalt confiiguraton for " << shaderPath << std::endl;
+    std::cout << "Defalt configuraton for " << shaderPath << std::endl;
 
     mShaderModule = loadShader(shaderPath, resource.device);
+    if (mShaderModule == nullptr) {
+        std::cout << "Failed to load or Shader is empty for: " << shaderPath << std::endl;
+        return *this;
+    }
     // 1 - vertex state
     mlVertexBufferLayout = getDefaultVertexBufferLayout();
     mDescriptor.nextInChain = nullptr;
@@ -154,6 +159,10 @@ WGPURenderPipelineDescriptor* Pipeline::getDescriptorPtr() { return &mDescriptor
 
 Pipeline& Pipeline::setShader(const std::filesystem::path& path, const RendererResource& resource) {
     mShaderModule = loadShader(path, resource.device);
+    if (mShaderModule == nullptr) {
+        std::cout << "Failed to load or Shader is empty for: " << path << std::endl;
+        return *this;
+    }
     mDescriptor.vertex.module = mShaderModule;
     mFragmentState.module = mShaderModule;
     return *this;

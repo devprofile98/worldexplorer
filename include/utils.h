@@ -171,4 +171,15 @@ class PerfTimer {
         std::chrono::time_point<std::chrono::high_resolution_clock> mStart;
 };
 
+namespace Color {
+constexpr WGPUColor LightBlue{0.52, 0.80, 0.92, 1.0};
+constexpr WGPUColor Red{1.0, 0.0, 0.0, 1.0};
+constexpr WGPUColor Green{0.0, 1.0, 0.0, 1.0};
+constexpr WGPUColor Blue{0.0, 0.0, 1.0, 1.0};
+constexpr WGPUColor Purple{0.5, 0.0, 0.5, 1.0};
+constexpr WGPUColor Magenta{1.0, 0.0, 1.0, 1.0};
+constexpr WGPUColor Black{0.0, 0.0, 0.0, 1.0};
+constexpr WGPUColor White{1.0, 1.0, 1.0, 1.0};
+}  // namespace Color
+
 #endif  //  TEST_WGPU_UTILS_H

@@ -20,11 +20,16 @@ static const std::array<float, 30> QuadVertices = {
 HDRPipeline::HDRPipeline(Application* app, const std::string& name) : mApp(app), mName(name) {
     auto& resource = mApp->getRendererResource();
 
-    mRenderPass = new NewRenderPass{"HDR pass"};
-    mRenderPass->setColorAttachment(
-        {mApp->mCurrentTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    mRenderPass->setDepthStencilAttachment(
-        {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined, false});
+    // mRenderPass = new NewRenderPass{"HDR pass"};
+
+    mRenderPass = new NewRenderPass{
+        .mName = "HDR pass",
+        .mColorAttachment = {mApp->mCurrentTargetView, nullptr, Color::LightBlue,
+                             /*, StoreOp::Store, LoadOp::Load*/},
+        .mDepthStencilAttachment = DepthStencilAttachment{mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false,
+                                                          StoreOp::Undefined, LoadOp::Undefined, false},
+    };
+
     mRenderPass->init();
 
     WGPUBindGroupLayout bind_group_layout =
@@ -37,7 +42,7 @@ HDRPipeline::HDRPipeline(Application* app, const std::string& name) : mApp(app),
             .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(HDRSettings))
             .createLayout(resource, "hdr system settings bg");
 
-    mPipeline = new Pipeline{app, {bind_group_layout, hdr_settings_bg}, "hdr system pipeline"};
+    mPipeline = new Pipeline{{bind_group_layout, hdr_settings_bg}, "hdr system pipeline"};
 
     mVertexBufferLayout.addAttribute(0, 0, WGPUVertexFormat_Float32x3)
         .addAttribute(sizeof(glm::vec3), 1, WGPUVertexFormat_Float32x2)

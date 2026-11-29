@@ -619,15 +619,29 @@ void Terrain::draw(Application* app, WGPURenderPassEncoder encoder, std::vector<
 
 WGPUVertexStepMode stepModeFrom(VertexStepMode mode) {
     WGPUVertexStepMode ret = WGPUVertexStepMode_Vertex;
-    if (mode == VertexStepMode::VERTEX) {
-        ret = WGPUVertexStepMode_Vertex;
-    } else if (mode == VertexStepMode::INSTANCE) {
-        ret = WGPUVertexStepMode_Instance;
-    } else if (mode == VertexStepMode::VERTEX_BUFFER_NOT_USED) {
-        ret = WGPUVertexStepMode_VertexBufferNotUsed;
-    } else {
-        ret = WGPUVertexStepMode_Force32;
+    switch (mode) {
+        case VertexStepMode::VERTEX:
+            ret = WGPUVertexStepMode_Vertex;
+            break;
+        case VertexStepMode::INSTANCE:
+            ret = WGPUVertexStepMode_Vertex;
+            break;
+        case VertexStepMode::VERTEX_BUFFER_NOT_USED:
+            ret = WGPUVertexStepMode_Vertex;
+            break;
+        default:
+            ret = WGPUVertexStepMode_Force32;
+            break;
     }
+    // if (mode == VertexStepMode::VERTEX) {
+    //     ret = WGPUVertexStepMode_Vertex;
+    // } else if (mode == VertexStepMode::INSTANCE) {
+    //     ret = WGPUVertexStepMode_Instance;
+    // } else if (mode == VertexStepMode::VERTEX_BUFFER_NOT_USED) {
+    //     ret = WGPUVertexStepMode_VertexBufferNotUsed;
+    // } else {
+    //     ret = WGPUVertexStepMode_Force32;
+    // }
     return ret;
 }
 

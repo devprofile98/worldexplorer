@@ -227,6 +227,7 @@ void BindingGroup::create(const RendererResource& resource, std::vector<WGPUBind
     mBindGroupDesc.layout = mBindGroupLayout;
     mBindGroupDesc.entryCount = mBindGroupLayoutDesc.entryCount;
     mBindGroupDesc.entries = bindingData.data();
+    std::cout << " bind group infromation " << mBindGroupDesc.entries << " " << mBindGroupLayout << std::endl;
     mBindGroup = wgpuDeviceCreateBindGroup(resource.device, &mBindGroupDesc);
 };
 

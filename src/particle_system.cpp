@@ -52,11 +52,19 @@ ParticleSystem::ParticleSystem(Application* app, const std::string& name, std::s
         .setMappedAtCraetion()
         .create(&resource);
 
-    mRenderPass = new NewRenderPass{"Particle system pass"};
-    mRenderPass->setColorAttachment(
-        {mApp->mCurrentTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    mRenderPass->setDepthStencilAttachment(
-        {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined, false});
+    // mRenderPass = new NewRenderPass{"Particle system pass"};
+    // mRenderPass->setColorAttachment({mApp->mCurrentTargetView, nullptr, Color::LightBlue});
+    // mRenderPass->setDepthStencilAttachment(
+    //     {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
+    //     false});
+
+    mRenderPass = new NewRenderPass{
+        .mName = "Particle system pass",
+        .mColorAttachment = {mApp->mCurrentTargetView, nullptr, Color::LightBlue,
+                             /*, StoreOp::Store, LoadOp::Load*/},
+        .mDepthStencilAttachment = DepthStencilAttachment{mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false,
+                                                          StoreOp::Undefined, LoadOp::Undefined, false},
+    };
     mRenderPass->init();
 
     WGPUBindGroupLayout bind_group_layout =
@@ -69,7 +77,7 @@ ParticleSystem::ParticleSystem(Application* app, const std::string& name, std::s
             .addTexture(3, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D)
             .createLayout(resource, "particle system pass");
 
-    mPipeline = new Pipeline{app, {bind_group_layout}, "Particle system pipeline"};
+    mPipeline = new Pipeline{{bind_group_layout}, "Particle system pipeline"};
 
     mVertexBufferLayout.addAttribute(0, 0, WGPUVertexFormat_Float32x3)
         .addAttribute(sizeof(glm::vec3), 1, WGPUVertexFormat_Float32x2)

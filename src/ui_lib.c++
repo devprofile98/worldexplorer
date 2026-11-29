@@ -15,7 +15,7 @@ void GUI::initialize(Application* app, std::vector<WGPUBindGroupLayout> bindGrou
 
     auto bind_group_layout = mBindingGroup.createLayout(app, "skybox pipeline");
 
-    mRenderPipeline = new Pipeline{app, {bind_group_layout}};
+    mRenderPipeline = new Pipeline{{bind_group_layout}};
     WGPUVertexBufferLayout d = mRenderPipeline->mVertexBufferLayout.addAttribute(0, 0, WGPUVertexFormat_Float32x3)
                                    .configure(sizeof(glm::vec3), VertexStepMode::VERTEX);
     mRenderPipeline->setShader(RESOURCE_DIR "/skybox.wgsl")
@@ -29,6 +29,6 @@ void GUI::initialize(Application* app, std::vector<WGPUBindGroupLayout> bindGrou
         .setColorTargetState()
         .setFragmentState()
         .createPipeline(app);
-    /*mInstace->mUIPipeline = new Pipeline{app, bindGroupLayout};*/
+    /*mInstace->mUIPipeline = new Pipeline{bindGroupLayout};*/
     /*mInstace->mUIPipeline->defaultConfiguration(app, WGPUTextureFormat_RGBA8Unorm).createPipeline(app);*/
 }

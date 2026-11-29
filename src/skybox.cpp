@@ -135,7 +135,7 @@ SkyBox::SkyBox(Application* app, const std::filesystem::path& cubeTexturePath, s
     auto bind_group_layout = mBindingGroup.createLayout(resource, "skybox pipeline");
     mReflectedBindingGroup.createLayout(resource, "skybox reflected bindgroup");
 
-    mRenderPipeline = new Pipeline{app, {bind_group_layout}, "skybox pipeline"};
+    mRenderPipeline = new Pipeline{{bind_group_layout}, "skybox pipeline"};
     WGPUVertexBufferLayout d = mRenderPipeline->mVertexBufferLayout.addAttribute(0, 0, WGPUVertexFormat_Float32x3)
                                    .configure(sizeof(glm::vec3), VertexStepMode::VERTEX);
     mRenderPipeline->setShader(app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "shaders/skybox.wgsl", resource)

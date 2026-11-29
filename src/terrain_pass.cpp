@@ -29,7 +29,7 @@ void OutlinePass::createRenderPass(WGPUTextureFormat textureFormat) {
     mDepthTextureBindgroup.create(mApp->getRendererResource(), mOutlineSpecificBindingData);
     auto* layouts = mApp->getBindGroupLayouts();
     mRenderPipeline =
-        new Pipeline{mApp, {layouts[0], layouts[1], layouts[2], mLayerThree, layouts[3], layouts[5]}, "Outline Pass"};
+        new Pipeline{{layouts[0], layouts[1], layouts[2], mLayerThree, layouts[3], layouts[5]}, "Outline Pass"};
     mRenderPipeline->defaultConfiguration(mApp->getRendererResource(), textureFormat);
     mRenderPipeline->setShader(mApp->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "shaders/outline.wgsl",
                                mApp->getRendererResource());
@@ -79,7 +79,7 @@ void ViewPort3DPass::initTargets() {
 
 void ViewPort3DPass::createRenderPass(WGPUTextureFormat textureFormat) {
     auto* layouts = mApp->getBindGroupLayouts();
-    mRenderPipeline = new Pipeline{mApp, {layouts[0], layouts[1], layouts[2] /*, mLayerThree*/}, "3D ViewPort Pass"};
+    mRenderPipeline = new Pipeline{{layouts[0], layouts[1], layouts[2] /*, mLayerThree*/}, "3D ViewPort Pass"};
     mRenderPipeline->defaultConfiguration(mApp->getRendererResource(), textureFormat);
     mRenderPipeline->setShader(mApp->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "shaders/editor.wgsl",
                                mApp->getRendererResource());

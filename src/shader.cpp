@@ -46,6 +46,9 @@ WGPUShaderModule loadShader(const fs::path& path, WGPUDevice device) {
     // auto base_path = path.string().substr(0, path.string().find_last_of("/"));
     auto base_path = std::filesystem::path(path).parent_path();
     std::string shader_code = readFile(path);
+    if (shader_code.empty()) {
+        return nullptr;
+    }
     preprocessShader(shader_code, base_path);
     WGPUShaderSourceWGSL module_descriptor = {};
     module_descriptor.chain.next = nullptr;

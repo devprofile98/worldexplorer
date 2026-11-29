@@ -21,20 +21,15 @@ void FullQuadConverter::initialize(Application* app, WGPUTextureView sourceTextu
 
     auto& resource = mApp->getRendererResource();
 
-    mRenderPass = new NewRenderPass{"Full Quad pass"};
-    // mRenderPass->setColorAttachment(
-    //     {mApp->mCurrentTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    // mRenderPass->setDepthStencilAttachment(
-    //     {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
-    //     false});
-    // mRenderPass->init();
+    // mRenderPass = new NewRenderPass{"Full Quad pass"};
+    mRenderPass = new NewRenderPass{.mName = "Full Quad pass"};
 
     WGPUBindGroupLayout bind_group_layout =
         mBindGroup.addSampler(0, BindGroupEntryVisibility::FRAGMENT, SampleType::Filtering)
             .addTexture(1, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::DEPTH, TextureViewDimension::VIEW_2D)
             .createLayout(resource, "fq converter bg");
 
-    mPipeline = new Pipeline{app, {bind_group_layout}, "fq converter pipeline"};
+    mPipeline = new Pipeline{{bind_group_layout}, "fq converter pipeline"};
 
     mVertexBufferLayout.addAttribute(0, 0, WGPUVertexFormat_Float32x3)
         .addAttribute(sizeof(glm::vec3), 1, WGPUVertexFormat_Float32x2)
@@ -78,7 +73,7 @@ Pipeline* FullQuadConverter::getPipeline() { return mPipeline; }
 
 void FullQuadConverter::executePass(Texture* target) {
     mRenderPass->setColorAttachment(
-        {target->getTextureView(), nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
+        {target->getTextureView(), nullptr, Color::LightBlue, StoreOp::Store, LoadOp::Load});
     mRenderPass->setDepthStencilAttachment(
         // {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
         // false});

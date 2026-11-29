@@ -129,7 +129,7 @@ void WaterReflectionPass::createRenderPass(WGPUTextureFormat textureFormat) {
     auto* layouts = mApp->getBindGroupLayouts();
     auto& resource = mApp->getRendererResource();
     mRenderPipeline = new Pipeline{
-        mApp,
+
         {layouts[0], layouts[1], layouts[2], layout, layouts[4], layouts[5] /*, layouts[6] , mLayerThree*/},
         "Water Render Pass1"};
     mRenderPipeline->defaultConfiguration(resource, textureFormat);
@@ -253,8 +253,8 @@ void WaterRefractionPass::createRenderPass(WGPUTextureFormat textureFormat) {
     (void)textureFormat;
 
     auto* layouts = mApp->getBindGroupLayouts();
-    mRenderPipeline = new Pipeline{
-        mApp, {layouts[0], layouts[1], layouts[2], layouts[3], layouts[4], layouts[5]}, "Water Render Pass1"};
+    mRenderPipeline =
+        new Pipeline{{layouts[0], layouts[1], layouts[2], layouts[3], layouts[4], layouts[5]}, "Water Render Pass1"};
     mRenderPipeline->defaultConfiguration(mApp->getRendererResource(), textureFormat);
     mRenderPipeline->setDepthStencilState(mRenderPipeline->getDepthStencilState());
     setDefault(mRenderPipeline->getDepthStencilState());
@@ -284,21 +284,35 @@ WaterPass::WaterPass(Application* app, const std::string& name) : RenderPass(nam
     mWaterRefractionPass = new WaterRefractionPass{app, "Water Refraction Pass"};
     mWaterRefractionPass->createRenderPass(WGPUTextureFormat_BGRA8UnormSrgb);
 
-    mTerrainForRefraction = new NewRenderPass{"Terrain for refraction"};
-
-    mTerrainForRefraction->setColorAttachment({mWaterRefractionPass->mRenderTargetView, nullptr,
-                                               WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    mTerrainForRefraction->setDepthStencilAttachment({mWaterRefractionPass->mDepthTextureView, StoreOp::Store,
-                                                      LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
-                                                      false});
+    // mTerrainForRefraction = new NewRenderPass{"Terrain for refraction"};
+    //
+    // mTerrainForRefraction->setColorAttachment();
+    // mTerrainForRefraction->setDepthStencilAttachment({mWaterRefractionPass->mDepthTextureView, StoreOp::Store,
+    //                                                   LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
+    //                                                   false});
+    mTerrainForRefraction = new NewRenderPass{
+        .mName = "Terrain for refraction",
+        .mColorAttachment = {mWaterRefractionPass->mRenderTargetView, nullptr, Color::LightBlue
+                             /*, StoreOp::Store, LoadOp::Load*/},
+        .mDepthStencilAttachment =
+            DepthStencilAttachment{mWaterRefractionPass->mDepthTextureView, StoreOp::Store, LoadOp::Load, false,
+                                   StoreOp::Undefined, LoadOp::Undefined, false},
+    };
     mTerrainForRefraction->init();
 
     //
-    mTerrainForReflection = new NewRenderPass{"Terrain for reflection"};
-    mTerrainForReflection->setColorAttachment(
-        {mWaterPass->mRenderTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    mTerrainForReflection->setDepthStencilAttachment({mWaterPass->mDepthTextureView, StoreOp::Store, LoadOp::Load,
-                                                      false, StoreOp::Undefined, LoadOp::Undefined, false});
+    // mTerrainForReflection = new NewRenderPass{"Terrain for reflection"};
+    // mTerrainForReflection->setColorAttachment(
+    //     {mWaterPass->mRenderTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
+    // mTerrainForReflection->setDepthStencilAttachment({mWaterPass->mDepthTextureView, StoreOp::Store, LoadOp::Load,
+    //                                                   false, StoreOp::Undefined, LoadOp::Undefined, false});
+    mTerrainForReflection = new NewRenderPass{
+        .mName = "Terrain for reflection",
+        .mColorAttachment = {mWaterRefractionPass->mRenderTargetView, nullptr, Color::LightBlue
+                             /*, StoreOp::Store, LoadOp::Load*/},
+        .mDepthStencilAttachment = DepthStencilAttachment{mWaterPass->mDepthTextureView, StoreOp::Store, LoadOp::Load,
+                                                          false, StoreOp::Undefined, LoadOp::Undefined, false},
+    };
     mTerrainForReflection->init();
     /////////////////
 
@@ -327,8 +341,7 @@ WaterPass::WaterPass(Application* app, const std::string& name) : RenderPass(nam
 
 void WaterPass::createRenderPass(WGPUTextureFormat textureFormat) {
     auto* layouts = mApp->getBindGroupLayouts();
-    mRenderPipeline = new Pipeline{mApp,
-                                   {layouts[0], layouts[1], layouts[2], layouts[3], mBindGroupLayout /*, mLayerThree*/},
+    mRenderPipeline = new Pipeline{{layouts[0], layouts[1], layouts[2], layouts[3], mBindGroupLayout /*, mLayerThree*/},
                                    "Water Render Pass"};
 
     WGPUVertexBufferLayout d = mRenderPipeline->mVertexBufferLayout

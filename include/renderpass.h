@@ -5,6 +5,7 @@
 #include <webgpu/webgpu.h>
 #include <webgpu/wgpu.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -103,15 +104,16 @@ class RenderPass {
 };
 
 struct NewRenderPass {
-        NewRenderPass(const std::string& name);
+        // NewRenderPass() = default;
+        // NewRenderPass(const std::string& name);
         NewRenderPass& setColorAttachment(const ColorAttachment& attachment);
         NewRenderPass& setDepthStencilAttachment(const DepthStencilAttachment& attachment);
         WGPURenderPassDescriptor* init();
 
         std::string mName;
         ColorAttachment mColorAttachment;
-        DepthStencilAttachment mDepthStencilAttachment;
-        WGPURenderPassDescriptor mRenderPassDesc;
+        std::optional<DepthStencilAttachment> mDepthStencilAttachment;
+        WGPURenderPassDescriptor mRenderPassDesc{};
 
         static void beginPass(NewRenderPass* renderPass, WGPUCommandEncoder encoder,
                               std::function<void(WGPURenderPassEncoder encoder)> drawFunc);

@@ -14,7 +14,7 @@ class Application;
 WGPURenderPassDescriptor createRenderPassDescriptor(WGPUTextureView colorAttachment, WGPUTextureView depthTextureView);
 class Pipeline {
     public:
-        Pipeline(Application* app, std::vector<WGPUBindGroupLayout> bindGroupLayout, std::string name);
+        Pipeline(std::vector<WGPUBindGroupLayout> bindGroupLayout, std::string name);
 
         Pipeline& defaultConfiguration(const RendererResource& resource, WGPUTextureFormat surfaceTexture,
                                        WGPUTextureFormat depthTextureFormat = WGPUTextureFormat_Depth24Plus,
@@ -55,7 +55,7 @@ class Pipeline {
         WGPUShaderModule mShaderModule;
 
     private:
-        Application* mApp;
+        // Application* mApp;
         std::string mPipelineName{};
         WGPURenderPipelineDescriptor mDescriptor = {};
         std::vector<WGPUBindGroupLayout> mBindGroupLayouts;

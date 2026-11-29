@@ -323,8 +323,7 @@ void Application::initializePipeline() {
                          camera_bind_group_layout, clipplane_bind_group_layout, visible_bind_group_layout,
                          default_mesh_mat_layout};
 
-    mPipeline = new Pipeline{this,
-                             {bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
+    mPipeline = new Pipeline{{bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
                               mBindGroupLayouts[4], mBindGroupLayouts[5], mBindGroupLayouts[6]},
                              "standard pipeline"};
     mPipeline->defaultConfiguration(
@@ -335,8 +334,7 @@ void Application::initializePipeline() {
     mPipeline->setDepthStencilState(mPipeline->getDepthStencilState());
     mPipeline->createPipeline(resource);
 
-    mHDRPipeline = new Pipeline{this,
-                                {bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
+    mHDRPipeline = new Pipeline{{bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
                                  mBindGroupLayouts[4], mBindGroupLayouts[5], mBindGroupLayouts[6]},
                                 "standard hdr pipeline"};
     mHDRPipeline->defaultConfiguration(
@@ -348,8 +346,7 @@ void Application::initializePipeline() {
     mHDRPipeline->createPipeline(resource);
 
     mStenctilEnabledPipeline =
-        new Pipeline{this,
-                     {bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
+        new Pipeline{{bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
                       mBindGroupLayouts[4], mBindGroupLayouts[5], mBindGroupLayouts[6]},
                      "Draw outline pipe"};
     mStenctilEnabledPipeline

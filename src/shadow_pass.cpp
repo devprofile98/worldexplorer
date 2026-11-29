@@ -123,8 +123,7 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
 
     auto layout = wgpuDeviceCreateBindGroupLayout(rc.device, &bind_group_layout_descriptor1);
 
-    mRenderPipeline = new Pipeline{mApp,
-                                   {bind_group_layout, texture_bind_group_layout, mApp->getBindGroupLayouts()[5],
+    mRenderPipeline = new Pipeline{{bind_group_layout, texture_bind_group_layout, mApp->getBindGroupLayouts()[5],
                                     mApp->getBindGroupLayouts()[1], layout, mApp->getBindGroupLayouts()[6]},
                                    "shadow pass pipeline layout"};
 
@@ -457,7 +456,7 @@ void DepthPrePass::createRenderPass(WGPUTextureFormat textureFormat) {
 
     auto* layouts = mApp->getBindGroupLayouts();
     mRenderPipeline = new Pipeline{
-        mApp,
+
         {layouts[0], layouts[1], layouts[2], layouts[3], layouts[4], layouts[5], layouts[6] /*, mLayerThree*/},
         "Depth Pre-Pass"};
 

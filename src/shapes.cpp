@@ -64,11 +64,20 @@ void LineEngine::initialize(Application* app) {
     mApp = app;
     auto& resource = app->getRendererResource();
 
-    mLineRenderingPass = new NewRenderPass{"Line Rendering render pass"};
-    mLineRenderingPass->setColorAttachment(
-        {mApp->mCurrentTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    mLineRenderingPass->setDepthStencilAttachment(
-        {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined, false});
+    // mLineRenderingPass = new NewRenderPass{"Line Rendering render pass"};
+    // mLineRenderingPass->setColorAttachment(
+    //     {mApp->mCurrentTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
+    // mLineRenderingPass->setDepthStencilAttachment(
+    //     {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
+    //     false});
+
+    mLineRenderingPass = new NewRenderPass{
+        .mName = "Line Rendering render pass",
+        .mColorAttachment = {mApp->mCurrentTargetView, nullptr, Color::LightBlue,
+                             /*, StoreOp::Store, LoadOp::Load*/},
+        .mDepthStencilAttachment = DepthStencilAttachment{mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false,
+                                                          StoreOp::Undefined, LoadOp::Undefined, false},
+    };
     mLineRenderingPass->init();
 
     //// create attribute vector
@@ -88,9 +97,9 @@ void LineEngine::initialize(Application* app) {
     mVertexBufferLayout.addAttribute(0, 0, WGPUVertexFormat_Float32x2)
         .configure(sizeof(glm::vec2), VertexStepMode::VERTEX);
 
-    mPipeline = new Pipeline{app, {layout, camera_layout}, "Line Drawing pipeline"};
+    mPipeline = new Pipeline{{layout, camera_layout}, "Line Drawing pipeline"};
 
-    mCirclePipeline = new Pipeline{app, {layout, camera_layout}, "Line joint Circle Drawing pipeline"};
+    mCirclePipeline = new Pipeline{{layout, camera_layout}, "Line joint Circle Drawing pipeline"};
 
     mPipeline->setVertexBufferLayout(mVertexBufferLayout.getLayout())
         .setShader(mApp->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "shaders/line_pass.wgsl", resource)

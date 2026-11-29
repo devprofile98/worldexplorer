@@ -103,7 +103,7 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
     auto* layouts = mApp->getBindGroupLayouts();
     auto& resource = mApp->getRendererResource();
     custom_shader = new Pipeline{
-        mApp, {layouts[0], layouts[1], layouts[2], layouts[3], layouts[4], layouts[5], custom_layout}, "Custom Shader"};
+        {layouts[0], layouts[1], layouts[2], layouts[3], layouts[4], layouts[5], custom_layout}, "Custom Shader"};
     custom_shader->defaultConfiguration(resource, textureFormat);
     custom_shader->setShader(mApp->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "shaders" / "terrain.wgsl",
                              resource);
