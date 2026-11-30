@@ -2,17 +2,14 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <format>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "animation.h"
@@ -83,7 +80,6 @@ extern std::string selectedBone;
 
 namespace {
 
-// ParticleSystem* particle_system;
 bool cull_frustum = false;
 bool simulate_particles = false;
 bool show_physic_objects = true;
@@ -91,11 +87,6 @@ bool show_physic_debugs = false;
 bool runPhysics = false;
 bool physicSynced = false;
 Model* selectedPhysicModel = nullptr;
-// Model* lastSelectedPhysicModel = nullptr;
-
-bool flip_x = false;
-bool flip_y = false;
-bool flip_z = false;
 
 float middle_plane_length = 11.0f;
 float far_plane_length = 20.5f;
@@ -209,9 +200,6 @@ static LineGroup capsuledebuglines;
 static LineGroup aabbDebugLines;
 
 Application::Application(const char* runningBinaryPath, const std::string& sceneFile) {
-    // std::string binary_running_path = runningBinaryPath;
-    // auto path = binary_running_path.substr(0, binary_running_path.find_last_of("/"));
-    // std::cout << "The ruunning path is " << path << std::endl;
     std::filesystem::path binary_path = std::filesystem::path(runningBinaryPath).parent_path();
     mBinaryPath = binary_path.string();
     mCWDPath = std::filesystem::current_path();
@@ -256,50 +244,89 @@ void Application::initializePipeline() {
     mTextureRegistery->addToRegistery("default normal", std::shared_ptr<Texture>(mDefaultNormalMap));
 
     auto& resource = getRendererResource();
+
+    WGPUSamplerDescriptor samplerDesc = {};
+    samplerDesc.addressModeU = WGPUAddressMode_Repeat;
+    samplerDesc.addressModeV = WGPUAddressMode_Repeat;
+    samplerDesc.addressModeW = WGPUAddressMode_ClampToEdge;
+    samplerDesc.magFilter = WGPUFilterMode_Linear;
+    samplerDesc.minFilter = WGPUFilterMode_Linear;
+    samplerDesc.mipmapFilter = WGPUMipmapFilterMode_Linear;
+    samplerDesc.lodMinClamp = 0.0f;
+    samplerDesc.lodMaxClamp = 8.0f;
+    samplerDesc.compare = WGPUCompareFunction_Undefined;
+    samplerDesc.maxAnisotropy = 16.0;
+    mDefaultSampler = wgpuDeviceCreateSampler(this->getRendererResource().device, &samplerDesc);
+
+    WGPUSamplerDescriptor shadow_sampler_desc = {};
+    shadow_sampler_desc.addressModeU = WGPUAddressMode_ClampToEdge;
+    shadow_sampler_desc.addressModeV = WGPUAddressMode_ClampToEdge;
+    shadow_sampler_desc.addressModeW = WGPUAddressMode_ClampToEdge;
+    shadow_sampler_desc.magFilter = WGPUFilterMode_Linear;
+    shadow_sampler_desc.minFilter = WGPUFilterMode_Linear;
+    shadow_sampler_desc.mipmapFilter = WGPUMipmapFilterMode_Linear;
+    shadow_sampler_desc.lodMinClamp = 0.0f;
+    shadow_sampler_desc.lodMaxClamp = 8.0f;
+    shadow_sampler_desc.compare = WGPUCompareFunction_Greater;
+    shadow_sampler_desc.maxAnisotropy = 16;
+    shadow_sampler = wgpuDeviceCreateSampler(this->getRendererResource().device, &shadow_sampler_desc);
+
     // Initializing Default bindgroups
     WGPUBindGroupLayout bind_group_layout =
         mBindingGroup
-            .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM,
-                       sizeof(CameraInfo) * 10)
-            .addBuffer(1, BindGroupEntryVisibility::FRAGMENT, BufferBindingType::UNIFORM, sizeof(uint32_t))
-            .addSampler(2, BindGroupEntryVisibility::FRAGMENT, SampleType::Filtering)
-            .addBuffer(3, BindGroupEntryVisibility::FRAGMENT, BufferBindingType::UNIFORM, sizeof(LightingUniforms))
-            .addBuffer(4, BindGroupEntryVisibility::FRAGMENT, BufferBindingType::UNIFORM, sizeof(Light) * 10)
-            .addBuffer(5, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(uint32_t))
-            .addTexture(6, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::DEPTH, TextureViewDimension::ARRAY_2D)
-            .addBuffer(7, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(Scene) * 5)
-            .addSampler(8, BindGroupEntryVisibility::FRAGMENT, SampleType::Compare)
+            .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, mUniformBuffer)
+            .addBuffer(1, BindGroupEntryVisibility::FRAGMENT, BufferBindingType::UNIFORM,
+                       mLightManager->getCountBuffer())
+            .addSampler(2, BindGroupEntryVisibility::FRAGMENT, SampleType::Filtering, mDefaultSampler)
+            .addBuffer(3, BindGroupEntryVisibility::FRAGMENT, BufferBindingType::UNIFORM, mDirectionalLightBuffer)
+            .addBuffer(4, BindGroupEntryVisibility::FRAGMENT, BufferBindingType::UNIFORM, mLightBuffer)
+            .addBuffer(5, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, mShadowCascadeCnt)
+            .addTexture(6, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::DEPTH, TextureViewDimension::ARRAY_2D,
+                        nullptr)
+            .addBuffer(7, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM,
+                       mLightSpaceTransformation)
+            .addSampler(8, BindGroupEntryVisibility::FRAGMENT, SampleType::Compare, shadow_sampler)
             .addBuffer(9, BindGroupEntryVisibility::VERTEX, BufferBindingType::STORAGE_READONLY,
-                       mInstanceManager->mBufferSize)
-            .addBuffer(10, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(uint32_t))
+                       mInstanceManager->getInstancingBuffer())
+            .addBuffer(10, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, mTimeBuffer)
             .createLayout(resource, "binding group layout");
 
     /* Default textures for the render pass, if a model doenst have textures, these will be used */
     WGPUBindGroupLayout texture_bind_group_layout =
         mDefaultTextureBindingGroup
-            .addTexture(0, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D)
-            .addTexture(1, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D)
+            .addTexture(0, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D,
+                        default_diffuse_texture_view)
+            .addTexture(1, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D,
+                        default_metallic_roughness_texture_view)
             .addTexture(2, BindGroupEntryVisibility::VERTEX_FRAGMENT, TextureSampleType::FLAOT,
-                        TextureViewDimension::VIEW_2D)
+                        TextureViewDimension::VIEW_2D, default_normal_map_view)
             .createLayout(resource, "default texture bindgroup layout");
 
     /* Default camera index buffer
      * Each render pass could have its own camear index to use a different camera in shader
      * */
+    mDefaultCameraIndex.setLabel("defualt camera index buffer")
+        .setMappedAtCraetion()
+        .setSize(sizeof(uint32_t))
+        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
+        .create(mRendererResource);
+
+    static uint32_t cidx = 0;
+    mDefaultCameraIndex.queueWrite(&cidx);
+
     WGPUBindGroupLayout camera_bind_group_layout =
         mDefaultCameraIndexBindgroup
-            .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(uint32_t))
+            .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, mDefaultCameraIndex)
             .createLayout(resource, "default camera index bindgroup layout");
 
     WGPUBindGroupLayout clipplane_bind_group_layout =
         mDefaultClipPlaneBG
-            .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(glm::vec4))
+            .addBuffer(0, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, mDefaultClipPlaneBuf)
             .createLayout(resource, "default clip plane bindgroup layout");
 
     WGPUBindGroupLayout visible_bind_group_layout =
         mDefaultVisibleBuffer
-            .addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::STORAGE_READONLY,
-                       sizeof(uint32_t) * 13000)
+            .addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::STORAGE_READONLY, mVisibleIndexBuffer)
             .createLayout(resource, "default visible index layout");
 
     /* Default Object Detail bindgroup*/
@@ -326,6 +353,18 @@ void Application::initializePipeline() {
     mPipeline = new Pipeline{{bind_group_layout, mBindGroupLayouts[1], mBindGroupLayouts[2], mBindGroupLayouts[3],
                               mBindGroupLayouts[4], mBindGroupLayouts[5], mBindGroupLayouts[6]},
                              "standard pipeline"};
+
+    mShadowPass = new ShadowPass{this, "Shadow pass"};
+    mShadowPass->createRenderPass(WGPUTextureFormat_RGBA8Unorm, 3);
+
+    {
+        auto& dd = mBindingGroup.getBindingData();
+        dd[6] = {};
+        dd[6].nextInChain = nullptr;
+        dd[6].binding = 6;
+        dd[6].textureView = mShadowPass->getShadowMapView();
+    }
+
     mPipeline->defaultConfiguration(
         resource, mSurfaceFormat, WGPUTextureFormat_Depth24Plus,
         (getBinaryPathAbsolute() / ".." / "resources" / "shaders" / "shader.wgsl").string().c_str());
@@ -341,7 +380,6 @@ void Application::initializePipeline() {
         resource, mSurfaceFormat, WGPUTextureFormat_Depth24Plus,
         (getBinaryPathAbsolute() / ".." / "resources" / "shaders" / "shader.wgsl").string().c_str());
     setDefaultActiveStencil(mPipeline->getDepthStencilState());
-    // mPipeline->setColorTargetState(WGPUTextureFormat_RGBA16Float);
     mHDRPipeline->setDepthStencilState(mPipeline->getDepthStencilState());
     mHDRPipeline->createPipeline(resource);
 
@@ -355,74 +393,7 @@ void Application::initializePipeline() {
             (getBinaryPathAbsolute() / ".." / "resources" / "shaders" / "shader.wgsl").string().c_str())
         .createPipeline(resource);
 
-    mDefaultTextureBindingData[0] = {};
-    mDefaultTextureBindingData[0].nextInChain = nullptr;
-    mDefaultTextureBindingData[0].binding = 0;
-    mDefaultTextureBindingData[0].textureView = default_diffuse_texture_view;
-
-    mDefaultTextureBindingData[1] = {};
-    mDefaultTextureBindingData[1].nextInChain = nullptr;
-    mDefaultTextureBindingData[1].binding = 1;
-    mDefaultTextureBindingData[1].textureView = default_metallic_roughness_texture_view;
-
-    mDefaultTextureBindingData[2] = {};
-    mDefaultTextureBindingData[2].nextInChain = nullptr;
-    mDefaultTextureBindingData[2].binding = 2;
-    mDefaultTextureBindingData[2].textureView = default_normal_map_view;
-
-    mDefaultCameraIndex.setLabel("defualt camera index buffer")
-        .setMappedAtCraetion()
-        .setSize(sizeof(uint32_t))
-        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
-        .create(mRendererResource);
-
-    static uint32_t cidx = 0;
-    mDefaultCameraIndex.queueWrite(0, &cidx, sizeof(uint32_t));
-
-    mDefaultCameraIndexBindingData[0] = {};
-    mDefaultCameraIndexBindingData[0].nextInChain = nullptr;
-    mDefaultCameraIndexBindingData[0].binding = 0;
-    mDefaultCameraIndexBindingData[0].buffer = mDefaultCameraIndex.getBuffer();
-    mDefaultCameraIndexBindingData[0].size = sizeof(uint32_t);
-
-    // Create Default clip plane buffer
-    mDefaultClipPlaneBuf.setMappedAtCraetion()
-        .setLabel("default cilp plane buffer")
-        .setSize(sizeof(glm::vec4))
-        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
-        .create(mRendererResource);
-
-    mDefaultClipPlaneBuf.queueWrite(0, glm::value_ptr(mDefaultPlane), sizeof(glm::vec4));
-
-    WGPUSamplerDescriptor samplerDesc = {};
-    samplerDesc.addressModeU = WGPUAddressMode_Repeat;
-    samplerDesc.addressModeV = WGPUAddressMode_Repeat;
-    samplerDesc.addressModeW = WGPUAddressMode_ClampToEdge;
-    samplerDesc.magFilter = WGPUFilterMode_Linear;
-    samplerDesc.minFilter = WGPUFilterMode_Linear;
-    samplerDesc.mipmapFilter = WGPUMipmapFilterMode_Linear;
-    samplerDesc.lodMinClamp = 0.0f;
-    samplerDesc.lodMaxClamp = 8.0f;
-    samplerDesc.compare = WGPUCompareFunction_Undefined;
-    samplerDesc.maxAnisotropy = 16.0;
-    mDefaultSampler = wgpuDeviceCreateSampler(this->getRendererResource().device, &samplerDesc);
-
-    mTimeBuffer2.setLabel("time buffer 2")
-        .setSize(sizeof(float))
-        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
-        .setMappedAtCraetion(false)
-        .create(mRendererResource);
-
-    mDefaultClipPlaneBGData[0].nextInChain = nullptr;
-    mDefaultClipPlaneBGData[0].binding = 0;
-    mDefaultClipPlaneBGData[0].buffer = mDefaultClipPlaneBuf.getBuffer();
-    mDefaultClipPlaneBGData[0].offset = 0;
-    mDefaultClipPlaneBGData[0].size = sizeof(glm::vec4);
-
     /* Initializing Render Passes */
-    mShadowPass = new ShadowPass{this, "Shadow pass"};
-    mShadowPass->createRenderPass(WGPUTextureFormat_RGBA8Unorm, 3);
-
     mDepthPrePass = new DepthPrePass{this, "Depth PrePass", mDepthTextureView};
     mDepthPrePass->createRenderPass(WGPUTextureFormat_RGBA8Unorm);
 
@@ -447,102 +418,12 @@ void Application::initializePipeline() {
     /*mCompositionPass->initializePass();*/
 
     /* Initializing Binding Data for bindgroups */
-    mBindingData[0].nextInChain = nullptr;
-    mBindingData[0].binding = 0;
-    mBindingData[0].buffer = mUniformBuffer.getBuffer();
-    mBindingData[0].offset = 0;
-    mBindingData[0].size = sizeof(CameraInfo) * 10;
 
-    mBindingData[1] = {};
-    mBindingData[1].nextInChain = nullptr;
-    mBindingData[1].buffer = mLightManager->getCountBuffer().getBuffer();
-    mBindingData[1].binding = 1;
-    mBindingData[1].offset = 0;
-    mBindingData[1].size = sizeof(uint32_t);
-
-    mBindingData[2].binding = 2;
-    mBindingData[2].sampler = mDefaultSampler;
-
-    mBindingData[3].nextInChain = nullptr;
-    mBindingData[3].binding = 3;
-    mBindingData[3].buffer = mDirectionalLightBuffer.getBuffer();
-    mBindingData[3].offset = 0;
-    mBindingData[3].size = sizeof(LightingUniforms);
-
-    mBindingData[4].nextInChain = nullptr;
-    mBindingData[4].binding = 4;
-    mBindingData[4].buffer = mLightBuffer.getBuffer();
-    mBindingData[4].offset = 0;
-    mBindingData[4].size = sizeof(Light) * 10;
-
-    mTimeBuffer.setLabel("number of cascades buffer")
-        .setSize(sizeof(uint32_t))
-        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
-        .setMappedAtCraetion(false)
-        .create(mRendererResource);
-
-    mBindingData[5] = {};
-    mBindingData[5].nextInChain = nullptr;
-    mBindingData[5].buffer = mTimeBuffer.getBuffer();
-    mBindingData[5].binding = 5;
-    mBindingData[5].offset = 0;
-    mBindingData[5].size = sizeof(uint32_t);
-
-    mBindingData[6] = {};
-    mBindingData[6].nextInChain = nullptr;
-    mBindingData[6].binding = 6;
-    mBindingData[6].textureView = mShadowPass->getShadowMapView();
-
-    mBindingData[7].nextInChain = nullptr;
-    mBindingData[7].binding = 7;
-    mBindingData[7].buffer = mLightSpaceTransformation.getBuffer();
-    mBindingData[7].offset = 0;
-    mBindingData[7].size = sizeof(Scene) * 5;
-
-    WGPUSamplerDescriptor shadow_sampler_desc = {};
-    shadow_sampler_desc.addressModeU = WGPUAddressMode_ClampToEdge;
-    shadow_sampler_desc.addressModeV = WGPUAddressMode_ClampToEdge;
-    shadow_sampler_desc.addressModeW = WGPUAddressMode_ClampToEdge;
-    shadow_sampler_desc.magFilter = WGPUFilterMode_Linear;
-    shadow_sampler_desc.minFilter = WGPUFilterMode_Linear;
-    shadow_sampler_desc.mipmapFilter = WGPUMipmapFilterMode_Linear;
-    shadow_sampler_desc.lodMinClamp = 0.0f;
-    shadow_sampler_desc.lodMaxClamp = 8.0f;
-    shadow_sampler_desc.compare = WGPUCompareFunction_Greater;
-    shadow_sampler_desc.maxAnisotropy = 16;
-    shadow_sampler = wgpuDeviceCreateSampler(this->getRendererResource().device, &shadow_sampler_desc);
-
-    mBindingData[8] = {};
-    mBindingData[8].nextInChain = nullptr;
-    mBindingData[8].binding = 8;
-    mBindingData[8].sampler = shadow_sampler;
-
-    mBindingData[9] = {};
-    mBindingData[9].nextInChain = nullptr;
-    mBindingData[9].buffer = mInstanceManager->getInstancingBuffer().getBuffer();
-    mBindingData[9].binding = 9;
-    mBindingData[9].offset = 0;
-    mBindingData[9].size = mInstanceManager->mBufferSize;
-
-    mBindingData[10] = {};
-    mBindingData[10].nextInChain = nullptr;
-    mBindingData[10].buffer = mTimeBuffer2.getBuffer();
-    mBindingData[10].binding = 10;
-    mBindingData[10].offset = 0;
-    mBindingData[10].size = sizeof(float);
-
-    mDefaultVisibleBGData[0] = {};
-    mDefaultVisibleBGData[0].nextInChain = nullptr;
-    mDefaultVisibleBGData[0].buffer = mVisibleIndexBuffer.getBuffer();
-    mDefaultVisibleBGData[0].binding = 0;
-    mDefaultVisibleBGData[0].offset = 0;
-    mDefaultVisibleBGData[0].size = sizeof(uint32_t) * 100'000 * 5;
-
-    mBindingGroup.create(resource, mBindingData);
-    mDefaultTextureBindingGroup.create(resource, mDefaultTextureBindingData);
-    mDefaultCameraIndexBindgroup.create(resource, mDefaultCameraIndexBindingData);
-    mDefaultClipPlaneBG.create(resource, mDefaultClipPlaneBGData);
-    mDefaultVisibleBuffer.create(resource, mDefaultVisibleBGData);
+    mBindingGroup.create(resource, mBindingGroup.getBindingData());
+    mDefaultTextureBindingGroup.create(resource, mDefaultTextureBindingGroup.getBindingData());
+    mDefaultCameraIndexBindgroup.create(resource, mDefaultCameraIndexBindgroup.getBindingData());
+    mDefaultClipPlaneBG.create(resource, mDefaultClipPlaneBG.getBindingData());
+    mDefaultVisibleBuffer.create(resource, mDefaultVisibleBuffer.getBindingData());
 
     mSkybox = new SkyBox{this, getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "skybox"};
 }
@@ -561,7 +442,7 @@ void Application::initializeBuffers() {
 
     mUniforms.time = 0;
     mUniforms.color = {0.0f, 1.0f, 0.4f, 1.0f};
-    mUniformBuffer.queueWrite(0, &mUniforms, sizeof(CameraInfo));
+    mUniformBuffer.queueWrite(&mUniforms);
 
     mDirectionalLightBuffer.setLabel("Directional light buffer")
         .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
@@ -577,7 +458,7 @@ void Application::initializeBuffers() {
 
     mLightingUniforms.directions = {glm::vec4{0.5, 1.0, 1.0, 1.0}, glm::vec4{0.2, 0.4, 0.3, 1.0}};
     mLightingUniforms.colors = {glm::vec4{0.99, 1.0, 0.88, 1.0}, glm::vec4{0.6, 0.9, 1.0, 1.0}};
-    mDirectionalLightBuffer.queueWrite(0, &mLightingUniforms, sizeof(LightingUniforms));
+    mDirectionalLightBuffer.queueWrite(&mLightingUniforms);
 
     mLightBuffer.setLabel("Lights Buffer")
         .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
@@ -600,12 +481,31 @@ void Application::initializeBuffers() {
     for (int i = 0; i < 100; i++) {
         bones.emplace_back(glm::mat4{1.0});
     }
-    mDefaultBoneFinalTransformData.queueWrite(0, bones.data(), sizeof(glm::mat4) * bones.size());
+    mDefaultBoneFinalTransformData.queueWrite(bones.data());
 
     mDefaultMeshGlobalTransformData.setLabel("default global mesh transform")
         .setSize(20 * sizeof(glm::mat4))
         .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
         .setMappedAtCraetion(false)
+        .create(mRendererResource);
+
+    // Create Default clip plane buffer
+    mDefaultClipPlaneBuf.setMappedAtCraetion()
+        .setLabel("default cilp plane buffer")
+        .setSize(sizeof(glm::vec4))
+        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
+        .create(mRendererResource);
+
+    mDefaultClipPlaneBuf.queueWrite(glm::value_ptr(mDefaultPlane));
+
+    mTimeBuffer.setLabel("time buffer")
+        .setSize(sizeof(float))
+        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
+        .create(mRendererResource);
+
+    mShadowCascadeCnt.setLabel("number of cascades buffer")
+        .setSize(sizeof(uint32_t))
+        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
         .create(mRendererResource);
 }
 
@@ -617,8 +517,6 @@ void Application::onResize() {
     // Terminate in reverse order
     terminateDepthBuffer();
     terminateSwapChain();
-
-    // imgui
 
     // Re-init
     initSwapChain(getRendererResource(), width, height);
@@ -857,9 +755,10 @@ void Application::mainLoop() {
     last_frame_time = time;
     mWorld->delta = delta_time;
 
-    float ttt = time;
-
-    mTimeBuffer2.queueWrite(0, &ttt, sizeof(float));
+    {
+        float ttt = time;
+        mTimeBuffer.queueWrite(&ttt);
+    }
 
     {
         // PerfTimer timer{"loop timer"};
@@ -949,14 +848,7 @@ void Application::mainLoop() {
             if (physic_model != nullptr) {
                 if (physic_model->mDebugLines.has_value()) {
                     {
-                        auto [pos, rot] = physics::getPositionAndRotationyId(physic_model->bodyId);
-
-                        physic_model->mDebugLines
-                            .value()
-                            // .updateTransformation(
-                            //     glm::translate(glm::mat4{1.0}, pos) * glm::toMat4(rot) *
-                            //     glm::scale(glm::mat4{1.0}, physic_model->mDebugLines.value().getScaleFatcor()))
-                            .updateVisibility(true);
+                        physic_model->mDebugLines.value().updateVisibility(true);
                     }
 
                     {
@@ -968,9 +860,6 @@ void Application::mainLoop() {
                                 }
                                 auto [pos, rot] =
                                     physics::getPositionAndRotationyId(ins->mPhysicsComponents[i]->bodyId);
-
-                                // std::cout << "Instance #" << i << " With rot: " << glm::to_string(rot)
-                                //           << " And pos:" << glm::to_string(pos) << std::endl;
 
                                 auto& debuglines = ins->mPhysicsComponents[i]->mDebugLines.value();
 
@@ -1029,7 +918,7 @@ void Application::mainLoop() {
             // });
 
             uint32_t cascades_count = all_scenes.size();
-            mTimeBuffer.queueWrite(0, &cascades_count, sizeof(uint32_t));
+            mShadowCascadeCnt.queueWrite(0, &cascades_count, sizeof(uint32_t));
             mLightSpaceTransformation.queueWrite(0, all_scenes.data(), sizeof(Scene) * all_scenes.size());
         }
 
@@ -1045,7 +934,7 @@ void Application::mainLoop() {
     }
 
     mUniforms.setCamera(mCamera);
-    mUniformBuffer.queueWrite(0, &mUniforms, sizeof(CameraInfo));
+    mUniformBuffer.queueWrite(&mUniforms);
 
     // mWaterRenderPass->drawWater();
     // for (const auto& model : ModelRegistry::instance().getLoadedModel(Visibility_User)) {
@@ -1083,101 +972,69 @@ void Application::mainLoop() {
     // querySetDesc.count = 4;  // e.g., 2 passes * 2 timestamps each
     // WGPUQuerySet querySet = wgpuDeviceCreateQuerySet(getRendererResource().device, &querySetDesc);
 
-    WGPURenderPassDescriptor render_pass_descriptor = {};
+    NewRenderPass render_pass{
+        .mName = "skybox and pbr render pass",
+        .mColorAttachment = {mHDRTexture->getTextureView(), nullptr, Color::LightBlue, StoreOp::Store, LoadOp::Clear},
+        .mDepthStencilAttachment = DepthStencilAttachment{mDepthTextureView, StoreOp::Store, LoadOp::Load, false,
+                                                          StoreOp::Store, LoadOp::Load, false}
 
-    {
-        render_pass_descriptor.nextInChain = nullptr;
+    };
+    render_pass.init();
+    render_pass.beginPass(&render_pass, encoder, [&](WGPURenderPassEncoder encoder) {
+        glm::mat4 viewNoTranslation = glm::mat4(glm::mat3(mUniforms.viewMatrix));
+        glm::mat4 mvp = mUniforms.projectMatrix * viewNoTranslation;
+        wgpuRenderPassEncoderSetPipeline(encoder, mSkybox->getPipeline()->getPipeline());
+        wgpuRenderPassEncoderSetBindGroup(encoder, 0, mSkybox->mBindingGroup.getBindGroup(), 0, nullptr);
+        mSkybox->draw(this, encoder, mvp);
+        int32_t stencilReferenceValue = 240;
+        wgpuRenderPassEncoderSetStencilReference(encoder, stencilReferenceValue);
 
-        static WGPURenderPassColorAttachment color_attachment = {};
-        // color_attachment.view = mCurrentTargetView;
-        color_attachment.view = mHDRTexture->getTextureView();
-        color_attachment.resolveTarget = nullptr;
-        color_attachment.loadOp = WGPULoadOp_Clear;
-        color_attachment.storeOp = WGPUStoreOp_Store;
-        color_attachment.clearValue = WGPUColor{0.52, 0.80, 0.92, 1.0};
-#ifndef WEBGPU_BACKEND_WGPU
-        color_attachment.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-#endif  // NOT WEBGPU_BACKEND_WGPU
+        wgpuRenderPassEncoderSetBindGroup(encoder, 3, mDefaultCameraIndexBindgroup.getBindGroup(), 0, nullptr);
+        wgpuRenderPassEncoderSetBindGroup(encoder, 4, mDefaultClipPlaneBG.getBindGroup(), 0, nullptr);
+        wgpuRenderPassEncoderSetBindGroup(encoder, 5, mDefaultVisibleBuffer.getBindGroup(), 0, nullptr);
 
-        render_pass_descriptor.colorAttachmentCount = 1;
-        render_pass_descriptor.colorAttachments = &color_attachment;
-
-        static WGPURenderPassDepthStencilAttachment depth_stencil_attachment;
-        depth_stencil_attachment.view = mDepthTextureView;
-        depth_stencil_attachment.depthClearValue = 1.0f;
-        depth_stencil_attachment.depthLoadOp = WGPULoadOp_Load;
-        depth_stencil_attachment.depthStoreOp = WGPUStoreOp_Store;
-        depth_stencil_attachment.depthReadOnly = false;
-        depth_stencil_attachment.stencilClearValue = 0;
-        depth_stencil_attachment.stencilLoadOp = WGPULoadOp_Load;
-        depth_stencil_attachment.stencilStoreOp = WGPUStoreOp_Store;
-        depth_stencil_attachment.stencilReadOnly = false;
-        render_pass_descriptor.depthStencilAttachment = &depth_stencil_attachment;
-        render_pass_descriptor.timestampWrites = nullptr;
-
-        // Timestamp writes: querySet, starting index, count (2: begin + end)
-        // WGPURenderPassTimestampWrites timestampWrites[2];
-        // timestampWrites[0].querySet = querySet;
-        // timestampWrites[0].beginningOfPassWriteIndex = 0;  // Start timestamp index
-        // timestampWrites[0].endOfPassWriteIndex = 1;        // End timestamp index
-        // render_pass_descriptor.timestampWrites = timestampWrites;  // Array of writes
-    }
-
-    WGPURenderPassEncoder render_pass_encoder = wgpuCommandEncoderBeginRenderPass(encoder, &render_pass_descriptor);
-    glm::mat4 viewNoTranslation = glm::mat4(glm::mat3(mUniforms.viewMatrix));
-    glm::mat4 mvp = mUniforms.projectMatrix * viewNoTranslation;
-    wgpuRenderPassEncoderSetPipeline(render_pass_encoder, mSkybox->getPipeline()->getPipeline());
-    wgpuRenderPassEncoderSetBindGroup(render_pass_encoder, 0, mSkybox->mBindingGroup.getBindGroup(), 0, nullptr);
-    mSkybox->draw(this, render_pass_encoder, mvp);
-    int32_t stencilReferenceValue = 240;
-    wgpuRenderPassEncoderSetStencilReference(render_pass_encoder, stencilReferenceValue);
-
-    wgpuRenderPassEncoderSetBindGroup(render_pass_encoder, 3, mDefaultCameraIndexBindgroup.getBindGroup(), 0, nullptr);
-    wgpuRenderPassEncoderSetBindGroup(render_pass_encoder, 4, mDefaultClipPlaneBG.getBindGroup(), 0, nullptr);
-    wgpuRenderPassEncoderSetBindGroup(render_pass_encoder, 5, mDefaultVisibleBuffer.getBindGroup(), 0, nullptr);
-
-    {
-        // {
-        ZoneScopedNC("Color Pass", 0xFF);
-        std::vector<Model*> opaques;
-        std::vector<Model*> transparents;
-        for (const auto& model : ModelRegistry::instance().getLoadedModel(ModelVisibility::Visibility_User)) {
-            if (model->isTransparent()) {
-                transparents.push_back(model);
-            } else {
-                opaques.push_back(model);
+        {
+            // {
+            ZoneScopedNC("Color Pass", 0xFF);
+            std::vector<Model*> opaques;
+            std::vector<Model*> transparents;
+            for (const auto& model : ModelRegistry::instance().getLoadedModel(ModelVisibility::Visibility_User)) {
+                if (model->isTransparent()) {
+                    transparents.push_back(model);
+                } else {
+                    opaques.push_back(model);
+                }
+                if (model->mBehaviour != nullptr && model != mWorld->actor) {
+                    model->mBehaviour->onTick(model, delta_time);
+                }
             }
-            if (model->mBehaviour != nullptr && model != mWorld->actor) {
-                model->mBehaviour->onTick(model, delta_time);
+            for (const auto& model : opaques) {
+                wgpuRenderPassEncoderSetPipeline(encoder, model->getPipeline(this)->getPipeline());
+                model->drawHirarchy(this, encoder);
+            }
+
+            // sorting transparent models
+            glm::vec3 camera_pos = mCamera.getPos();
+            // Sort transparent models back to front (farthest first)
+            std::sort(transparents.begin(), transparents.end(), [&](const Model* a, const Model* b) {
+                glm::vec3 pos_a = a->mTransform.mPosition;
+                glm::vec3 pos_b = b->mTransform.mPosition;
+
+                float dist_a = glm::length2(pos_a - camera_pos);
+                float dist_b = glm::length2(pos_b - camera_pos);
+
+                return dist_a > dist_b;  // farthest first
+            });
+
+            for (const auto& model : transparents) {
+                std::cout << "rendering transparent objects\n";
+                wgpuRenderPassEncoderSetPipeline(encoder, model->getPipeline(this)->getPipeline());
+                model->drawHirarchy(this, encoder);
             }
         }
-        for (const auto& model : opaques) {
-            wgpuRenderPassEncoderSetPipeline(render_pass_encoder, model->getPipeline(this)->getPipeline());
-            model->drawHirarchy(this, render_pass_encoder);
-        }
 
-        // sorting transparent models
-        glm::vec3 camera_pos = mCamera.getPos();
-        // Sort transparent models back to front (farthest first)
-        std::sort(transparents.begin(), transparents.end(), [&](const Model* a, const Model* b) {
-            glm::vec3 pos_a = a->mTransform.mPosition;
-            glm::vec3 pos_b = b->mTransform.mPosition;
-
-            float dist_a = glm::length2(pos_a - camera_pos);
-            float dist_b = glm::length2(pos_b - camera_pos);
-
-            return dist_a > dist_b;  // farthest first
-        });
-
-        for (const auto& model : transparents) {
-            std::cout << "rendering transparent objects\n";
-            wgpuRenderPassEncoderSetPipeline(render_pass_encoder, model->getPipeline(this)->getPipeline());
-            model->drawHirarchy(this, render_pass_encoder);
-        }
-    }
-
-    wgpuRenderPassEncoderEnd(render_pass_encoder);
-    wgpuRenderPassEncoderRelease(render_pass_encoder);
+        wgpuRenderPassEncoderEnd(encoder);
+    });
 
     mHDRpp->executePass();
 
@@ -1199,50 +1056,23 @@ void Application::mainLoop() {
     // ---------------------------------------------------------------------
 
     {
-        WGPURenderPassDescriptor render_pass_descriptor = {};
-        render_pass_descriptor.nextInChain = nullptr;
+        NewRenderPass render_pass{
+            .mName = "render pass",
+            .mColorAttachment = {mCurrentTargetView, nullptr, Color::LightBlue, StoreOp::Store, LoadOp::Load},
+            .mDepthStencilAttachment = DepthStencilAttachment{mDepthTextureView, StoreOp::Store, LoadOp::Load, false,
+                                                              StoreOp::Store, LoadOp::Load, false}
 
-        static WGPURenderPassColorAttachment color_attachment = {};
-        color_attachment.view = mCurrentTargetView;
-        // color_attachment.view = mHDRTexture->getTextureView();
-        color_attachment.resolveTarget = nullptr;
-        color_attachment.loadOp = WGPULoadOp_Load;
-        color_attachment.storeOp = WGPUStoreOp_Store;
-        color_attachment.clearValue = WGPUColor{0.52, 0.80, 0.92, 1.0};
-#ifndef WEBGPU_BACKEND_WGPU
-        color_attachment.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-#endif  // NOT WEBGPU_BACKEND_WGPU
+        };
+        render_pass.init();
 
-        render_pass_descriptor.colorAttachmentCount = 1;
-        render_pass_descriptor.colorAttachments = &color_attachment;
-
-        static WGPURenderPassDepthStencilAttachment depth_stencil_attachment;
-        depth_stencil_attachment.view = mDepthTextureView;
-        depth_stencil_attachment.depthClearValue = 1.0f;
-        depth_stencil_attachment.depthLoadOp = WGPULoadOp_Load;
-        depth_stencil_attachment.depthStoreOp = WGPUStoreOp_Store;
-        depth_stencil_attachment.depthReadOnly = false;
-        depth_stencil_attachment.stencilClearValue = 0;
-        depth_stencil_attachment.stencilLoadOp = WGPULoadOp_Load;
-        depth_stencil_attachment.stencilStoreOp = WGPUStoreOp_Store;
-        depth_stencil_attachment.stencilReadOnly = false;
-        render_pass_descriptor.depthStencilAttachment = &depth_stencil_attachment;
-        render_pass_descriptor.timestampWrites = nullptr;
-
-        WGPURenderPassEncoder terrain_pass_encoder =
-            wgpuCommandEncoderBeginRenderPass(encoder, &render_pass_descriptor);
-        wgpuRenderPassEncoderSetPipeline(terrain_pass_encoder, m3DviewportPass->getPipeline()->getPipeline());
-
-        wgpuRenderPassEncoderSetBindGroup(terrain_pass_encoder, 3, mDefaultCameraIndexBindgroup.getBindGroup(), 0,
-                                          nullptr);
-
-        wgpuRenderPassEncoderSetBindGroup(terrain_pass_encoder, 4, mDefaultClipPlaneBG.getBindGroup(), 0, nullptr);
-        wgpuRenderPassEncoderSetBindGroup(terrain_pass_encoder, 5, mDefaultVisibleBuffer.getBindGroup(), 0, nullptr);
-
-        updateGui(terrain_pass_encoder, delta_time);
-
-        wgpuRenderPassEncoderEnd(terrain_pass_encoder);
-        wgpuRenderPassEncoderRelease(terrain_pass_encoder);
+        render_pass.beginPass(&render_pass, encoder, [&](WGPURenderPassEncoder encoder) {
+            wgpuRenderPassEncoderSetPipeline(encoder, m3DviewportPass->getPipeline()->getPipeline());
+            wgpuRenderPassEncoderSetBindGroup(encoder, 3, mDefaultCameraIndexBindgroup.getBindGroup(), 0, nullptr);
+            wgpuRenderPassEncoderSetBindGroup(encoder, 4, mDefaultClipPlaneBG.getBindGroup(), 0, nullptr);
+            wgpuRenderPassEncoderSetBindGroup(encoder, 5, mDefaultVisibleBuffer.getBindGroup(), 0, nullptr);
+            updateGui(encoder, delta_time);
+            wgpuRenderPassEncoderEnd(encoder);
+        });
     }
 
     // outline pass
@@ -1325,22 +1155,10 @@ void Application::mainLoop() {
     WGPUCommandBuffer command = wgpuCommandEncoderFinish(encoder, &command_buffer_descriptor);
 
     {
-        // {
         ZoneScopedNC("terrain for refraction", 0x00F00F);
-        // }
-        // PerfTimer timer{"test"};
         wgpuDevicePoll(this->getRendererResource().device, true, nullptr);
     }
     wgpuQueueSubmit(this->getRendererResource().queue, 1, &command);
-    // static WGPUQueueWorkDoneCallbackInfo cbinfo{};
-    // cbinfo.nextInChain = nullptr;
-    // cbinfo.callback = [](WGPUQueueWorkDoneStatus status, void* userdata1, void* userdata2) {
-    //     Application* app = (Application*)userdata1;
-    //     if (status == WGPUQueueWorkDoneStatus_Success) {
-    //     }
-    // };
-    //
-    // cbinfo.userdata1 = this;
 
     // wgpuQueueOnSubmittedWorkDone(this->getRendererResource().queue, cbinfo);
     wgpuCommandBufferRelease(command);
@@ -1393,6 +1211,7 @@ WGPUTextureView getNextSurfaceTextureView(RendererResource& resources) {
     descriptor.baseArrayLayer = 0;
     descriptor.arrayLayerCount = 1;
     descriptor.aspect = WGPUTextureAspect_All;
+
     return wgpuTextureCreateView(surface_texture.texture, &descriptor);
 }
 
@@ -1471,28 +1290,18 @@ bool Application::initDepthBuffer() {
     mDepthPrePass->getRenderDesc(mDepthTextureView);
     m3DviewportPass->initTargets();
 
-    // 2. Create a WGPUTextureView for the DEPTH aspect only
-    WGPUTextureViewDescriptor depthViewDesc = {};
-    depthViewDesc.format = WGPUTextureFormat_Depth24Plus;  // Must match the base texture format
-    depthViewDesc.dimension = WGPUTextureViewDimension_2D;
-    depthViewDesc.baseMipLevel = 0;
-    depthViewDesc.mipLevelCount = 1;
-    depthViewDesc.baseArrayLayer = 0;
-    depthViewDesc.arrayLayerCount = 1;
-    depthViewDesc.aspect = WGPUTextureAspect_DepthOnly;         // Specify Depth Only
-    depthViewDesc.label = createStringView("Depth-Only View");  // Label for debugging
-
-    mDepthTextureViewDepthOnly = wgpuTextureCreateView(mDepthTexture->getTexture(), &depthViewDesc);
+    mDepthTextureViewDepthOnly = mDepthTexture->createView(
+        {.label = "Depth-Only View", .format = WGPUTextureFormat_Depth24Plus, .aspect = WGPUTextureAspect_DepthOnly});
 
     return mDepthTextureView != nullptr;
 }
 
 bool Application::createHDRTexture() {
-    WGPUTextureFormat hdrFormat = WGPUTextureFormat_RGBA16Float;  // or RGBA32Float if you need more range
+    WGPUTextureFormat hdrFormat = WGPUTextureFormat_RGBA16Float;
 
     // Create / recreate the HDR texture with same dimensions as window/swapchain
     if (mHDRTexture) {
-        delete mHDRTexture;  // or however you clean up in your engine
+        delete mHDRTexture;
     }
 
     mHDRTexture = new Texture{getRendererResource().device,
@@ -1600,7 +1409,7 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
                 loadTextureFromFilesystem(this);
             }
             if (ImGui::DragFloat4("clip plane:", glm::value_ptr(mDefaultPlane))) {
-                mDefaultClipPlaneBuf.queueWrite(0, glm::value_ptr(mDefaultPlane), sizeof(glm::vec4));
+                mDefaultClipPlaneBuf.queueWrite(glm::value_ptr(mDefaultPlane));
             }
             ImGui::EndTabItem();
         }
@@ -1645,9 +1454,7 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
             ImGui::Text("Directional Light");
             if (ImGui::ColorEdit3("Color", glm::value_ptr(mLightingUniforms.colors[0])) ||
                 ImGui::DragFloat3("Direction", glm::value_ptr(mLightingUniforms.directions[0]), 0.1, -1.0, 1.0)) {
-                mDirectionalLightBuffer.queueWrite(0, &mLightingUniforms, sizeof(LightingUniforms));
-                // wgpuQueueWriteBuffer(this->getRendererResource().queue, mDirectionalLightBuffer.getBuffer(), 0,
-                //                      &mLightingUniforms, sizeof(LightingUniforms));
+                mDirectionalLightBuffer.queueWrite(&mLightingUniforms);
             }
 
             ImGui::Text("    ");

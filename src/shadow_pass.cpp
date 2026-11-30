@@ -64,15 +64,11 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
                                       WGPUTextureFormat_Depth24Plus,
                                       5};
 
-    auto texture_view = mShadowDepthTexture->createView(
-        Texture::ViewDesc{.base = 0,
-                          .count = 5,
-                          .baseMip = 0,
+    mShadowDepthTexture->setDefaultTextureView(mShadowDepthTexture->createView(
+        Texture::ViewDesc{.count = 5,
                           .MipLevelCount = mShadowDepthTexture->getTextureDescriptor().mipLevelCount,
                           .format = mShadowDepthTexture->getTextureDescriptor().format,
-                          .dimension = WGPUTextureViewDimension_2DArray});
-
-    mShadowDepthTexture->setDefaultTextureView(texture_view);
+                          .dimension = WGPUTextureViewDimension_2DArray}));
 
     for (uint32_t c = 0; c < mNumOfCascades; c++) {
         auto desc = mShadowDepthTexture->getTextureDescriptor();
@@ -87,44 +83,37 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
                                                                .aspect = WGPUTextureAspect_DepthOnly}),
                               "cascade" + std::to_string(c)});
     }
-    // for projection
+
+    mSceneUniformBuffer.setLabel("shadow map pass scene buffer")
+        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
+        .setSize(sizeof(Scene) * mNumOfCascades)
+        .setMappedAtCraetion()
+        .create(&rc);
+
     auto bind_group_layout =
-        mBindingGroup
-            .addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::UNIFORM, sizeof(Scene) * mNumOfCascades)
+        mBindingGroup.addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::UNIFORM, mSceneUniformBuffer)
             .addBuffer(1, BindGroupEntryVisibility::VERTEX, BufferBindingType::STORAGE_READONLY,
-                       mApp->mInstanceManager->mBufferSize)
-            .addSampler(2, BindGroupEntryVisibility::FRAGMENT, SampleType::Filtering)
-            .addBuffer(3, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, sizeof(uint32_t))
+                       mApp->mInstanceManager->getInstancingBuffer())
+            .addSampler(2, BindGroupEntryVisibility::FRAGMENT, SampleType::Filtering, mApp->getDefaultSampler())
+            .addBuffer(3, BindGroupEntryVisibility::VERTEX_FRAGMENT, BufferBindingType::UNIFORM, mApp->mTimeBuffer)
             .createLayout(rc, "shadow pass pipeline");
 
+    BindingGroup texture_bind_group;
     auto texture_bind_group_layout =
-        mTextureBindingGroup
+        texture_bind_group
             .addTexture(0, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D)
             .addTexture(1, BindGroupEntryVisibility::FRAGMENT, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D)
             .addTexture(2, BindGroupEntryVisibility::VERTEX_FRAGMENT, TextureSampleType::FLAOT,
                         TextureViewDimension::VIEW_2D)
             .createLayout(rc, "shadow pass pipeline");
 
-    mVisibleBindingGroup.addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::STORAGE_READONLY,
-                                   sizeof(uint32_t) * 100'000 * 5);
-
-    WGPUBindGroupLayoutEntry ot = {};
-    setDefault(ot);
-    ot.binding = 0;
-    ot.visibility = WGPUShaderStage_Vertex;
-    ot.buffer.type = WGPUBufferBindingType_Uniform;
-    ot.buffer.minBindingSize = sizeof(uint32_t);
-
-    WGPUBindGroupLayoutDescriptor bind_group_layout_descriptor1 = {};
-    bind_group_layout_descriptor1.nextInChain = nullptr;
-    bind_group_layout_descriptor1.label = {"Object Tranformation Matrix uniform", WGPU_STRLEN};
-    bind_group_layout_descriptor1.entryCount = 1;
-    bind_group_layout_descriptor1.entries = &ot;
-
-    auto layout = wgpuDeviceCreateBindGroupLayout(rc.device, &bind_group_layout_descriptor1);
+    BindingGroup ot_bind_group;
+    auto ot_bg_layout_desc =
+        ot_bind_group.addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::UNIFORM, sizeof(uint32_t))
+            .createLayout(rc, "Object Tranformation Matrix uniform");
 
     mRenderPipeline = new Pipeline{{bind_group_layout, texture_bind_group_layout, mApp->getBindGroupLayouts()[5],
-                                    mApp->getBindGroupLayouts()[1], layout, mApp->getBindGroupLayouts()[6]},
+                                    mApp->getBindGroupLayouts()[1], ot_bg_layout_desc, mApp->getBindGroupLayouts()[6]},
                                    "shadow pass pipeline layout"};
 
     WGPUVertexBufferLayout d = mRenderPipeline->mVertexBufferLayout
@@ -138,41 +127,6 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
                                    .addAttribute(offsetof(VertexAttributes, weights), 7, WGPUVertexFormat_Float32x4)
                                    .configure(sizeof(VertexAttributes), VertexStepMode::VERTEX);
 
-    static WGPUFragmentState mFragmentState = {};
-    mFragmentState.nextInChain = nullptr;
-    mFragmentState.module = nullptr;
-    mFragmentState.entryPoint = WGPUStringView{nullptr, 0};
-    mFragmentState.constants = nullptr;
-    mFragmentState.constantCount = 0;
-    mFragmentState.targetCount = 0;
-    mFragmentState.targets = nullptr;
-    (void)mFragmentState;
-
-    // fill bindgroup
-    mBindingData.reserve(4);
-    mBindingData.resize(4);
-
-    // creating and writing to buffer
-    mSceneUniformBuffer.setLabel("shadow map pass scene buffer")
-        .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
-        .setSize(sizeof(Scene) * mNumOfCascades)
-        .setMappedAtCraetion()
-        .create(&rc);
-    // mBindingData.push_back(entry);
-    mBindingData[0] = {};
-    mBindingData[0].nextInChain = nullptr;
-    mBindingData[0].binding = 0;
-    mBindingData[0].buffer = mSceneUniformBuffer.getBuffer();
-    mBindingData[0].offset = 0;
-    mBindingData[0].size = sizeof(Scene) * mNumOfCascades;
-
-    mBindingData[1] = {};
-    mBindingData[1].nextInChain = nullptr;
-    mBindingData[1].buffer = mApp->mInstanceManager->getInstancingBuffer().getBuffer();
-    mBindingData[1].binding = 1;
-    mBindingData[1].offset = 0;
-    mBindingData[1].size = mApp->mInstanceManager->mBufferSize;
-
     BindingGroup test;
     test.addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::UNIFORM, sizeof(uint32_t));
     test.createLayout(mApp->getRendererResource(), "test layout");
@@ -185,7 +139,7 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
             .setMappedAtCraetion(false)
             .create(&rc);
 
-        wgpuQueueWriteBuffer(rc.queue, buf.getBuffer(), 0, &f, sizeof(uint32_t));
+        buf.queueWrite(&f);
         mFrustuIndexBuffer.push_back(buf);
 
         WGPUBindGroupEntry mBindGroupEntry = {};
@@ -200,33 +154,12 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
         desc.entries = &mBindGroupEntry;
         desc.entryCount = 1;
         desc.label = {"translation bind group", WGPU_STRLEN};
-        desc.layout = layout;
+        desc.layout = ot_bg_layout_desc;
 
         mSceneIndicesBindGroup.emplace_back(wgpuDeviceCreateBindGroup(rc.device, &desc));
     }
 
-    mBindingData[2] = {};
-    mBindingData[2].binding = 2;
-    mBindingData[2].sampler = mApp->getDefaultSampler();
-
-    mBindingData[3] = {};
-    mBindingData[3].nextInChain = nullptr;
-    mBindingData[3].buffer = mApp->mTimeBuffer2.getBuffer();
-    mBindingData[3].binding = 3;
-    mBindingData[3].offset = 0;
-    mBindingData[3].size = sizeof(float);
-
-    mBindingGroup.create(rc, mBindingData);
-
-    mTextureBindingData[0] = {};
-    mTextureBindingData[0].nextInChain = nullptr;
-    mTextureBindingData[0].binding = 0;
-    mTextureBindingData[0].textureView = nullptr;
-
-    mTextureBindingData[1] = {};
-    mTextureBindingData[1].nextInChain = nullptr;
-    mTextureBindingData[1].binding = 1;
-    mTextureBindingData[1].textureView = nullptr;
+    mBindingGroup.create(rc, mBindingGroup.getBindingData());
 
     mRenderPipeline->setShader(mApp->getBinaryPathAbsolute() / ".." / RESOURCE_DIR "/shaders/shadow.wgsl", rc)
         .setVertexBufferLayout(d)
@@ -235,9 +168,9 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
         .setDepthStencilState(true, 0xFF, 0xFF)
         .setBlendState()
         .setColorTargetState(textureFormat)
-        .setFragmentState();
-
-    mRenderPipeline->setMultiSampleState().createPipeline(rc);
+        .setFragmentState()
+        .setMultiSampleState()
+        .createPipeline(rc);
 }
 
 glm::mat4 createProjectionFromFrustumCorner(const std::vector<glm::vec4>& corners, const glm::mat4& lightView,
@@ -346,12 +279,7 @@ void ShadowPass::renderAllCascades(WGPUCommandEncoder encoder) {
         }
     }
 
-    {
-        mBindingData[1].buffer = mApp->mInstanceManager->getInstancingBuffer().getBuffer();
-        mBindingData[3].sampler = mApp->getDefaultSampler();
-        mSceneUniformBuffer.queueWrite(0, mScenes.data(), sizeof(Scene) * mNumOfCascades);
-        // wgpuQueueWriteBuffer(mApp->getRendererResource().queue, mSceneUniformBuffer.getBuffer(), );
-    }
+    mSceneUniformBuffer.queueWrite(mScenes.data());
 
     for (size_t c = 0; c < mNumOfCascades; ++c) {
         ZoneScopedN("Draw Cascade loops");
@@ -376,8 +304,7 @@ void ShadowPass::renderAllCascades(WGPUCommandEncoder encoder) {
 
 void ShadowPass::render(ModelRegistry::ModelContainer& models, WGPURenderPassEncoder encoder, size_t which) {
     ZoneScopedN("render body");
-    mBindingData[0].buffer = mSceneUniformBuffer.getBuffer();
-    mBindingData[2].buffer = mFrustuIndexBuffer[which].getBuffer();
+
     for (auto& model : models) {
         if (!model->getVisible()) {
             continue;

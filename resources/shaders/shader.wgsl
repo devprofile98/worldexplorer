@@ -340,8 +340,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f {
     //    color = color * vec3f(1.0, 1.0, 0.1);
     //}
 
-    return vec4f(color, 1.0);
-    //return vec4f(lo, 1.0);
+    //return vec4f(color, 1.0);
+    return vec4f(N);
     //return vec4f(vec3f(handedness * 255.0, 0.0, 0.0), 1.0);
     //let animated = f32(in.materialProps >> 6);
     //if in.shadowIdx == 0u {

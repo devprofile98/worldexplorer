@@ -21,6 +21,7 @@ class Buffer {
         Buffer& setSize(uint64_t size);
         WGPUBuffer create(RendererResource* resource);
         void queueWrite(uint64_t startOffset, const void* data, size_t writeSize);
+        void queueWrite(const void* data);  // write a full buffer size from the pointer
 
         // Getters
         WGPUBuffer getBuffer();

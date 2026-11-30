@@ -121,7 +121,6 @@ class Application {
         Buffer mVisibleIndexBuffer;
         Buffer mDefaultBoneFinalTransformData;
         Buffer mDefaultMeshGlobalTransformData;
-        std::vector<WGPUBindGroupEntry> mBindingData{20};
         WGPUTextureView mCurrentTargetView;
         LineEngine* mLineEngine;
         SkyBox* mSkybox;
@@ -152,16 +151,13 @@ class Application {
 
         BindingGroup mBindingGroup;
         std::vector<WGPUBindGroupEntry> mDefaultTextureBindingData{3};
-        std::vector<WGPUBindGroupEntry> mDefaultCameraIndexBindingData{1};
-        std::vector<WGPUBindGroupEntry> mDefaultClipPlaneBGData{1};
-        std::vector<WGPUBindGroupEntry> mDefaultVisibleBGData{1};
-        std::vector<WGPUBindGroupEntry> mDefaultBoneTransformations{1};
+        // std::vector<WGPUBindGroupEntry> mDefaultClipPlaneBGData{1};
         WGPUBindGroupDescriptor mBindGroupDescriptor = {};
         Buffer mUniformBuffer;
         Buffer mDirectionalLightBuffer;
         Buffer mLightSpaceTransformation;
+        Buffer mShadowCascadeCnt;
         Buffer mTimeBuffer;
-        Buffer mTimeBuffer2;
         Buffer mDefaultCameraIndex;
         Buffer mDefaultClipPlaneBuf;
         glm::vec4 mDefaultPlane{0.0, 0.0, 1.0, -100};

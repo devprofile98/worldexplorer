@@ -44,13 +44,15 @@ Pipeline::Pipeline(std::vector<WGPUBindGroupLayout> bindGroupLayout, std::string
     : mPipelineName(name), mDescriptor({}), mBindGroupLayouts(bindGroupLayout) {}
 
 Pipeline& Pipeline::createPipeline(const RendererResource& resource) {
-    WGPUPipelineLayoutDescriptor pipeline_layout_descriptor = {};
-    pipeline_layout_descriptor.label = createStringView(mPipelineName);
-    pipeline_layout_descriptor.nextInChain = nullptr;
-    pipeline_layout_descriptor.bindGroupLayoutCount = mBindGroupLayouts.size();
-    pipeline_layout_descriptor.bindGroupLayouts = mBindGroupLayouts.data();
+    WGPUPipelineLayoutDescriptor pld = {};
+    pld.label = createStringView(mPipelineName);
+    pld.nextInChain = nullptr;
+    pld.bindGroupLayoutCount = mBindGroupLayouts.size();
+    pld.bindGroupLayouts = mBindGroupLayouts.data();
+    std::cout << mBindGroupLayouts.data() << " : " << mBindGroupLayouts.size()
+              << " This is the layout for mbindgroup layout size\n";
 
-    mPipelineLayout = wgpuDeviceCreatePipelineLayout(resource.device, &pipeline_layout_descriptor);
+    mPipelineLayout = wgpuDeviceCreatePipelineLayout(resource.device, &pld);
 
     mDescriptor.layout = mPipelineLayout;
     mDescriptor.label = createStringView(mPipelineName);

@@ -21,8 +21,6 @@ struct ViewUniforms {
     cameraWorldPosition: vec3f,
     time: f32,
 };
-
-
 struct InstanceData {
     transformation: mat4x4f,
     props: vec4f,

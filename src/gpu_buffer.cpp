@@ -41,3 +41,7 @@ WGPUBuffer Buffer::getBuffer() { return mBuffer; }
 void Buffer::queueWrite(uint64_t startOffset, const void* data, size_t writeSize) {
     wgpuQueueWriteBuffer(mResources->queue, mBuffer, startOffset, data, writeSize);
 }
+
+void Buffer::queueWrite(const void* data) {
+    wgpuQueueWriteBuffer(mResources->queue, mBuffer, 0, data, mBufferDescriptor.size);
+}

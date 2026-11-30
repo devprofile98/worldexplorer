@@ -161,8 +161,23 @@ BindingGroup& BindingGroup::addTexture(uint32_t bindingNumber, BindGroupEntryVis
     entry_layout.visibility = visibilityFrom(visibleTo);
     entry_layout.texture.sampleType = sampleTypeFrom(sampleType);
     entry_layout.texture.viewDimension = viewDimensionFrom(viewDim);
-    // std::cout << "binding at " << bindingNumber << " " << entry_layout.buffer.type << std::endl;
+
     this->add(entry_layout);
+    return *this;
+}
+
+BindingGroup& BindingGroup::addTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
+                                       TextureSampleType sampleType, TextureViewDimension viewDim,
+                                       WGPUTextureView view) {
+    WGPUBindGroupLayoutEntry entry_layout = {};
+    setDefaultValue(entry_layout);
+    entry_layout.binding = bindingNumber;
+    entry_layout.visibility = visibilityFrom(visibleTo);
+    entry_layout.texture.sampleType = sampleTypeFrom(sampleType);
+    entry_layout.texture.viewDimension = viewDimensionFrom(viewDim);
+    this->add(entry_layout);
+
+    mBindingData.push_back({.nextInChain = nullptr, .binding = bindingNumber, .textureView = view});
     return *this;
 }
 
@@ -175,8 +190,22 @@ BindingGroup& BindingGroup::addStorageTexture(uint32_t bindingNumber, BindGroupE
     entry_layout.storageTexture.access = accessFrom(access);
     entry_layout.storageTexture.format = WGPUTextureFormat_RGBA8Unorm;
     entry_layout.storageTexture.viewDimension = viewDimensionFrom(viewDim);
-    // std::cout << "binding at " << bindingNumber << " " << entry_layout.buffer.type << std::endl;
     this->add(entry_layout);
+    return *this;
+}
+
+BindingGroup& BindingGroup::addStorageTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
+                                              StorageTextureAccessMode access, TextureViewDimension viewDim,
+                                              WGPUTextureView view) {
+    WGPUBindGroupLayoutEntry entry_layout = {};
+    setDefaultValue(entry_layout);
+    entry_layout.binding = bindingNumber;
+    entry_layout.visibility = visibilityFrom(visibleTo);
+    entry_layout.storageTexture.access = accessFrom(access);
+    entry_layout.storageTexture.format = WGPUTextureFormat_RGBA8Unorm;
+    entry_layout.storageTexture.viewDimension = viewDimensionFrom(viewDim);
+    this->add(entry_layout);
+    mBindingData.push_back({.nextInChain = nullptr, .binding = bindingNumber, .textureView = view});
     return *this;
 }
 
@@ -189,6 +218,24 @@ BindingGroup& BindingGroup::addBuffer(uint32_t bindingNumber, BindGroupEntryVisi
     entry_layout.buffer.type = bufferTypeFrom(type);
     entry_layout.buffer.minBindingSize = minBindingSize;
     this->add(entry_layout);
+
+    return *this;
+}
+
+BindingGroup& BindingGroup::addBuffer(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
+                                      BufferBindingType type, Buffer& buffer) {
+    WGPUBindGroupLayoutEntry entry_layout = {};
+    setDefaultValue(entry_layout);
+    entry_layout.binding = bindingNumber;
+    entry_layout.visibility = visibilityFrom(visibleTo);
+    entry_layout.buffer.type = bufferTypeFrom(type);
+    entry_layout.buffer.minBindingSize = buffer.getBufferSize();
+    this->add(entry_layout);
+    mBindingData.push_back({.nextInChain = nullptr,
+                            .binding = bindingNumber,
+                            .buffer = buffer.getBuffer(),
+                            .offset = 0,
+                            .size = buffer.getBufferSize()});
     return *this;
 }
 
@@ -199,6 +246,19 @@ BindingGroup& BindingGroup::addSampler(uint32_t bindingNumber, BindGroupEntryVis
     entry_layout.visibility = visibilityFrom(visibleTo);
     entry_layout.sampler.type = sampleTypeFrom(type);
     this->add(entry_layout);
+    return *this;
+}
+
+BindingGroup& BindingGroup::addSampler(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo, SampleType type,
+                                       WGPUSampler sampler) {
+    WGPUBindGroupLayoutEntry entry_layout = {};
+    setDefaultValue(entry_layout);
+    entry_layout.binding = bindingNumber;
+    entry_layout.visibility = visibilityFrom(visibleTo);
+    entry_layout.sampler.type = sampleTypeFrom(type);
+    this->add(entry_layout);
+
+    mBindingData.push_back({.nextInChain = nullptr, .binding = bindingNumber, .sampler = sampler});
     return *this;
 }
 
@@ -242,3 +302,5 @@ WGPUBindGroup BindingGroup::createNew(const RendererResource& resource, std::vec
 }
 
 WGPUBindGroupDescriptor& BindingGroup::getDescriptor() { return mBindGroupDesc; }
+
+std::vector<WGPUBindGroupEntry>& BindingGroup::getBindingData() { return mBindingData; }

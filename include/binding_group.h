@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "gpu_buffer.h"
 #include "rendererResource.h"
 
 class Application;
@@ -24,18 +25,28 @@ class BindingGroup {
         void add(WGPUBindGroupLayoutEntry entry);
         BindingGroup& addTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
                                  TextureSampleType sampleType, TextureViewDimension viewDim);
+        BindingGroup& addTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
+                                 TextureSampleType sampleType, TextureViewDimension viewDim, WGPUTextureView view);
         BindingGroup& addBuffer(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo, BufferBindingType type,
                                 uint64_t minBindingSize);
+        BindingGroup& addBuffer(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo, BufferBindingType type,
+                                Buffer& buffer);
         BindingGroup& addSampler(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo, SampleType type);
+        BindingGroup& addSampler(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo, SampleType type,
+                                 WGPUSampler sampler);
 
         BindingGroup& addStorageTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
                                         StorageTextureAccessMode access, TextureViewDimension viewDim);
+        BindingGroup& addStorageTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
+                                        StorageTextureAccessMode access, TextureViewDimension viewDim,
+                                        WGPUTextureView view);
 
         // --- Getter functions
         size_t getEntryCount() const;
         WGPUBindGroupLayoutEntry* getEntryData();
         WGPUBindGroup& getBindGroup();
         WGPUBindGroupDescriptor& getDescriptor();
+        std::vector<WGPUBindGroupEntry>& getBindingData();
 
         std::vector<WGPUBindGroupLayoutEntry> mEntries{};
         WGPUBindGroupLayout createLayout(const RendererResource& resource, const char* label);
@@ -47,6 +58,7 @@ class BindingGroup {
         WGPUBindGroupLayout mBindGroupLayout;
         WGPUBindGroupLayoutDescriptor mBindGroupLayoutDesc;
         WGPUBindGroupDescriptor mBindGroupDesc;
+        std::vector<WGPUBindGroupEntry> mBindingData;
 };
 
 #endif  // WEBGPUTEST_BINDING_GROUP_H

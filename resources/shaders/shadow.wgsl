@@ -75,8 +75,6 @@ struct MeshTransformations {
 @group(3) @binding(1) var<uniform> bonesFinalTransform: array<mat4x4f, 100>;
 @group(3) @binding(2) var<storage, read> meshTransformation: MeshTransformations;
 
-
-
 @group(4) @binding(0) var<uniform> sceneIndex: u32;
 
 @group(5) @binding(0) var<uniform> meshMaterial: Material;
