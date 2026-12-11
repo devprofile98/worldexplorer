@@ -862,7 +862,6 @@ void Model::internalDraw(Application* app, WGPURenderPassEncoder encoder, Node* 
 
         getCustomBindGroup(app, encoder, mesh);
         if (this->instance != nullptr) {
-            // wgpuRenderPassEncoderDrawIndexedIndirect(encoder, mIndirectDrawArgsBuffer.getBuffer(), 0);
             wgpuRenderPassEncoderDrawIndexed(encoder, mesh.mIndexData.size(), instance->getInstanceCount(), 0, 0, 0);
         } else {
             wgpuRenderPassEncoderDrawIndexed(encoder, mesh.mIndexData.size(), 1, 0, 0, 0);

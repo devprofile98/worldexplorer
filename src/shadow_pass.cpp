@@ -90,6 +90,9 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
         .setMappedAtCraetion()
         .create(&rc);
 
+    using Vis = BindGroupEntryVisibility;
+    using Type = BufferBindingType;
+
     auto bind_group_layout =
         mBindingGroup.addBuffer(0, BindGroupEntryVisibility::VERTEX, BufferBindingType::UNIFORM, mSceneUniformBuffer)
             .addBuffer(1, BindGroupEntryVisibility::VERTEX, BufferBindingType::STORAGE_READONLY,

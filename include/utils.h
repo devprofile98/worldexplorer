@@ -21,7 +21,7 @@
 
 namespace fs = std::filesystem;
 
-class Appliaction;  // forward declaration of the app class
+// class Appliaction;  // forward declaration of the app class
 struct LineEngine;
 class LineGroup;
 namespace physics {
@@ -172,13 +172,16 @@ class PerfTimer {
 };
 
 namespace Color {
+inline glm::vec4 toVec4(WGPUColor c) { return glm::vec4{c.r, c.g, c.b, c.a}; }
 constexpr WGPUColor LightBlue{0.52, 0.80, 0.92, 1.0};
 constexpr WGPUColor Red{1.0, 0.0, 0.0, 1.0};
 constexpr WGPUColor Green{0.0, 1.0, 0.0, 1.0};
 constexpr WGPUColor Blue{0.0, 0.0, 1.0, 1.0};
+constexpr WGPUColor Yellow{1.0, 1.0, 0.0, 1.0};
 constexpr WGPUColor Purple{0.5, 0.0, 0.5, 1.0};
 constexpr WGPUColor Magenta{1.0, 0.0, 1.0, 1.0};
 constexpr WGPUColor Black{0.0, 0.0, 0.0, 1.0};
+constexpr WGPUColor Grey{0.1, 0.1, 0.1, 1.0};
 constexpr WGPUColor White{1.0, 1.0, 1.0, 1.0};
 }  // namespace Color
 

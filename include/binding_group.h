@@ -8,7 +8,7 @@
 #include "gpu_buffer.h"
 #include "rendererResource.h"
 
-class Application;
+// class Application;
 
 enum class BindGroupEntryVisibility { UNDEFINED = 0, VERTEX, FRAGMENT, VERTEX_FRAGMENT, COMPUTE };
 enum class TextureSampleType { FLAOT = 0, DEPTH, UINT };

@@ -9,7 +9,7 @@
 #include "rendererResource.h"
 #include "utils.h"
 
-class Application;
+// class Application;
 
 WGPURenderPassDescriptor createRenderPassDescriptor(WGPUTextureView colorAttachment, WGPUTextureView depthTextureView);
 class Pipeline {

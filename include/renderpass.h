@@ -15,7 +15,7 @@
 #include "model.h"
 #include "pipeline.h"
 
-class Application;
+// class Application;
 
 struct Scene {
         glm::mat4 projection;

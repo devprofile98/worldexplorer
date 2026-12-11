@@ -41,15 +41,28 @@ void AudioEngine::preloadSound(const std::string& id, const std::string& path) {
     mSoundCache[id] = std::move(baseSound);
 }
 
+ma_sound* AudioEngine::playStream(const std::string& path, bool loop) {
+    auto instance = std::make_unique<ma_sound>();
+    auto res = ma_sound_init_from_file(&mEngine, path.c_str(), MA_SOUND_FLAG_STREAM | MA_SOUND_FLAG_NO_SPATIALIZATION,
+                                       nullptr, nullptr, instance.get());
+    if (res != MA_SUCCESS) {
+        std::cout << "Failed to stream " << path << " (" << res << ")\n";
+        return nullptr;
+    }
+    ma_sound_set_looping(instance.get(), loop ? MA_TRUE : MA_FALSE);
+    ma_sound_start(instance.get());
+
+    ma_sound* key = instance.get();
+    mPlayingSounds.emplace(key, std::move(instance));
+    return key;
+}
+
 void AudioEngine::playSound3D(const std::string& id, float x, float y, float z) {
     auto it = mSoundCache.find(id);
     if (it == mSoundCache.end()) {
         return;  // load failed
     }
-    // ma_sound* sound = new ma_sound{};
     auto instance = std::make_unique<ma_sound>();
-    // instance->sound = sound;
-    // instance->path = it->second->path;
 
     auto res = ma_sound_init_copy(&mEngine, it->second.get()->sound, 0, NULL, instance.get());
     if (res != MA_SUCCESS) {
@@ -140,6 +153,7 @@ ma_engine* AudioEngine::getEngineHandle() { return &mEngine; }
 void AudioEngine::stopSound(ma_sound* handle) {
     auto it = mPlayingSounds.find(handle);
     if (it == mPlayingSounds.end()) return;
+    ma_sound_stop(it->second.get());
     ma_sound_uninit(it->second.get());
     mPlayingSounds.erase(it);
 }

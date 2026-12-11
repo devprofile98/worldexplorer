@@ -739,8 +739,6 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
 }
 
 void Application::mainLoop() {
-    // physics::test();
-    // return;
     double time = glfwGetTime();
     glfwPollEvents();
 

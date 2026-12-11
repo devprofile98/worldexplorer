@@ -22,6 +22,7 @@ class AudioEngine {
         void updateListener(float px, float py, float pz, float fx, float fy, float fz);
         void playSound3D(const std::string& id, float x, float y, float z);
         void preloadSound(const std::string& id, const std::string& path);
+        ma_sound* playStream(const std::string& path, bool loop = false);
 
         void stopSound(ma_sound* handle);
         ma_sound* playLooping(const std::string& id, float x, float y, float z, bool spatial = true,

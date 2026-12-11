@@ -28,9 +28,7 @@ void loaderCallback(TextureLoader*, TextureLoader::LoadRequest* request) {
     request->baseTexture->writeBaseTexture(request->path);
     if (request->onLoadCallback) {
         request->onLoadCallback(request->baseTexture, request->userData);
-        // std::cout << ":::::::::::::::::::::::::::::::::::::; " << request->baseTexture->isTransparent() << std::endl;
     }
-    // usercallback(nullptr);
 }
 }  // namespace
 

@@ -15,7 +15,6 @@ InstanceManager::InstanceManager(RendererResource* rc, size_t bufferSize, size_t
     mOffsetBuffer.setSize(bufferSize)
         .setLabel("Instancing Shader Storage Buffer")
         .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Storage)
-        .setMappedAtCraetion()
         .create(rc);
 
     mBufferSize = bufferSize;

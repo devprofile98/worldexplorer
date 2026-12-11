@@ -18,6 +18,7 @@
 #include "glm/gtx/norm.hpp"
 #include "glm/gtx/string_cast.hpp"
 #include "glm/trigonometric.hpp"
+#include "imgui.h"
 #include "instance.h"
 #include "mesh.h"
 #include "model.h"
