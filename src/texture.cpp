@@ -84,10 +84,11 @@ WGPUTextureView Texture::createView(const Texture::ViewDesc& desc) {
     return nullptr;
 }
 
-Texture::Texture(WGPUDevice wgpuDevice, uint32_t width, uint32_t height, TextureDimension dimension,
+Texture::Texture(WGPUDevice wgpuDevice, uint32_t width, uint32_t height, uint8_t channels, TextureDimension dimension,
                  WGPUTextureUsage flags, WGPUTextureFormat textureFormat, uint32_t extent, std::string textureLabel) {
     mWidth = width;
     mHeight = height;
+    mChannelNum = channels;
     mBufferData.reserve(extent);
     mBufferData.resize(extent);
     mLabel = textureLabel;
@@ -118,6 +119,7 @@ void Texture::writeBaseTexture(const std::filesystem::path& path, uint32_t exten
 
     mWidth = width;
     mHeight = height;
+    mChannelNum = channels;
     size_t image_byte_size = (width * height * 4);
     mBufferData.reserve(extent);
     mBufferData.resize(extent);
@@ -158,6 +160,7 @@ Texture::Texture(WGPUDevice wgpuDevice, const std::filesystem::path& path, WGPUT
 
     mWidth = width;
     mHeight = height;
+    mChannelNum = channels;
 
     mPath = path;
     mDescriptor = {};
@@ -202,6 +205,7 @@ Texture::Texture(WGPUDevice wgpuDevice, std::vector<std::filesystem::path> paths
 
     mWidth = width;
     mHeight = height;
+    mChannelNum = channels;
 
     mDescriptor = {};
     mDescriptor.dimension = static_cast<WGPUTextureDimension>(TextureDimension::TEX_2D);
@@ -283,14 +287,16 @@ struct {
         WGPUComputePipeline computePipeline;
 } mipmap_compute;
 
-Application* app;
+RendererResource* app_rc = nullptr;
+std::filesystem::path compute_shader_path;
 
-void initializeMipmapCompute(Application* app) {
-    ::app = app;
-    auto& rc = app->getRendererResource();
+void initializeMipmapCompute(RendererResource* rc, const std::filesystem::path& compute_path) {
+    // ::app = app;
+    // auto& rc = app->getRendererResource();
+    app_rc = rc;
+    compute_shader_path = compute_path;
 
-    auto source =
-        readFile((app->getBinaryPathAbsolute() / ".." / "resources" / "shaders" / "mipmap.wgsl").string().c_str());
+    auto source = readFile((compute_shader_path).string().c_str());
     // WGPUShaderModule shader_module =
     WGPUShaderSourceWGSL shader_wgsl_desc = {};
     shader_wgsl_desc.chain.next = nullptr;
@@ -299,7 +305,7 @@ void initializeMipmapCompute(Application* app) {
     WGPUShaderModuleDescriptor shader_module_desc = {};
     shader_module_desc.nextInChain = &shader_wgsl_desc.chain;
     shader_module_desc.label = {"mipmap shader", WGPU_STRLEN};
-    WGPUShaderModule shader_module = wgpuDeviceCreateShaderModule(rc.device, &shader_module_desc);
+    WGPUShaderModule shader_module = wgpuDeviceCreateShaderModule(rc->device, &shader_module_desc);
 
     BindingGroup bind_group;
     WGPUBindGroupLayout bind_group_layout =
@@ -307,26 +313,26 @@ void initializeMipmapCompute(Application* app) {
             .addTexture(0, BindGroupEntryVisibility::COMPUTE, TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D)
             .addStorageTexture(1, BindGroupEntryVisibility::COMPUTE, StorageTextureAccessMode::WRITE_ONLY,
                                TextureViewDimension::VIEW_2D)
-            .createLayout(rc, "mip");
+            .createLayout(*rc, "mip");
 
     WGPUBindGroupLayout bind_group_layouts[] = {bind_group_layout};
     WGPUPipelineLayoutDescriptor pipeline_layout_desc = {};
     pipeline_layout_desc.label = {"mipmap compute", WGPU_STRLEN};
     pipeline_layout_desc.bindGroupLayoutCount = 1;
     pipeline_layout_desc.bindGroupLayouts = bind_group_layouts;
-    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(rc.device, &pipeline_layout_desc);
+    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(rc->device, &pipeline_layout_desc);
 
     WGPUComputePipelineDescriptor compute_pipeline_desc = {};
     compute_pipeline_desc.label = {"Simple Compute Pipeline2", WGPU_STRLEN};
     compute_pipeline_desc.layout = pipeline_layout;
     compute_pipeline_desc.compute.module = shader_module;
     compute_pipeline_desc.compute.entryPoint = {"computeMip", WGPU_STRLEN};  // Matches `fn main` in WGSL
-    mipmap_compute.computePipeline = wgpuDeviceCreateComputePipeline(rc.device, &compute_pipeline_desc);
+    mipmap_compute.computePipeline = wgpuDeviceCreateComputePipeline(rc->device, &compute_pipeline_desc);
 }
 
 void generateMipmapCompute(Texture* texture, size_t mipLevel, uint32_t layerCount) {
-    auto& rc = app->getRendererResource();
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(rc.device, nullptr);
+    auto& rc = app_rc;
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(rc->device, nullptr);
 
     auto [width, height] = texture->getTextureSize();
     for (uint32_t layer = 0; layer < layerCount; ++layer) {
@@ -363,8 +369,8 @@ void generateMipmapCompute(Texture* texture, size_t mipLevel, uint32_t layerCoun
                             TextureViewDimension::VIEW_2D)
                 .addStorageTexture(1, BindGroupEntryVisibility::COMPUTE, StorageTextureAccessMode::WRITE_ONLY,
                                    TextureViewDimension::VIEW_2D)
-                .createLayout(rc, "mip");
-            bind_group.create(app->getRendererResource(), entries);
+                .createLayout(*rc, "mip");
+            bind_group.create(*rc, entries);
 
             uint32_t dstWidth = std::max(1u, (uint32_t)width >> lvl);
             uint32_t dstHeight = std::max(1u, (uint32_t)height >> lvl);
@@ -396,7 +402,7 @@ void generateMipmapCompute(Texture* texture, size_t mipLevel, uint32_t layerCoun
     }
 
     WGPUCommandBuffer commandBuffer = wgpuCommandEncoderFinish(encoder, nullptr);
-    wgpuQueueSubmit(app->getRendererResource().queue, 1, &commandBuffer);
+    wgpuQueueSubmit(rc->queue, 1, &commandBuffer);
 
     // Release resources
     wgpuCommandBufferRelease(commandBuffer);
@@ -457,7 +463,7 @@ void Texture::uploadToGPU(WGPUQueue deviceQueue) {
         WGPUTexelCopyBufferLayout source{};
         source.offset = 0;
         // upload the level zero: aka original texture
-        source.bytesPerRow = 4 * mDescriptor.size.width;
+        source.bytesPerRow = mChannelNum * mDescriptor.size.width;
         source.rowsPerImage = mDescriptor.size.height;
         auto tmp_size = WGPUExtent3D{mDescriptor.size.width, mDescriptor.size.height, 1};
 

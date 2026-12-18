@@ -103,7 +103,7 @@ if (TRACY_ENABLE)
 )
 endif()
 
-add_library(Engine STATIC
+add_library(WolrdExplorerEngine STATIC
     # src/main.cpp             # remove this — engine shouldn't own main()
     src/wgpu_utils.cpp
     src/application.cpp
@@ -162,26 +162,26 @@ if (UNIX AND NOT APPLE)
     # For Linux/Unix systems
     if (DEFINED ENV{WAYLAND_DISPLAY})
         # Prefer Wayland if WAYLAND_DISPLAY is set
-        target_compile_definitions(Engine PRIVATE
+        target_compile_definitions(WolrdExplorerEngine PRIVATE
             GLFW_EXPOSE_NATIVE_WAYLAND
             _GLFW_WAYLAND
         )
     else()
         # Default to X11
-        target_compile_definitions(Engine PRIVATE
+        target_compile_definitions(WolrdExplorerEngine PRIVATE
             GLFW_EXPOSE_NATIVE_X11
             _GLFW_X11
         )
     endif()
 elseif (APPLE)
     # For macOS
-    target_compile_definitions(Engine PRIVATE
+    target_compile_definitions(WolrdExplorerEngine PRIVATE
         GLFW_EXPOSE_NATIVE_COCOA
         _GLFW_COCOA
     )
 elseif (WIN32)
     # For Windows
-    target_compile_definitions(Engine PRIVATE
+    target_compile_definitions(WolrdExplorerEngine PRIVATE
         GLFW_EXPOSE_NATIVE_WIN32
         _GLFW_WIN32
     )
@@ -201,20 +201,12 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" AND CMAKE_BUILD_TYPE MATCHES Debug
 endif()
 
 
-target_compile_definitions(Engine PUBLIC IMGUI_IMPL_WEBGPU_BACKEND_WGPU)
+target_compile_definitions(WolrdExplorerEngine PUBLIC IMGUI_IMPL_WEBGPU_BACKEND_WGPU)
 
 
-target_compile_definitions(Engine PUBLIC RESOURCE_DIR="./resources")
+target_compile_definitions(WolrdExplorerEngine PUBLIC RESOURCE_DIR="./resources")
 
-# target_include_directories(Engine PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}"
-#                                        "extern/imgui"
-#                                        "extern/glfw3webgpu"
-#                                        "include"
-#                                        "tracy_external"
-#                                        "${JoltPhysics_SOURCE_DIR}/.."
-#                                         "src/core/"
-#)
-target_include_directories(Engine PUBLIC
+target_include_directories(WolrdExplorerEngine PUBLIC
 
     "${IMGUI_DIR}"
     "${IMGUI_BACKENDS_DIR}" 
@@ -229,7 +221,7 @@ target_include_directories(Engine PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
 )
 
-set_target_properties(Engine PROPERTIES
+set_target_properties(WolrdExplorerEngine PROPERTIES
     CXX_STANDARD 23
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
@@ -239,25 +231,25 @@ set_target_properties(Engine PROPERTIES
 add_library(wgpu_native SHARED IMPORTED)
 
 if (MSVC)
-    target_compile_options(Engine PRIVATE /W4)
+    target_compile_options(WolrdExplorerEngine PRIVATE /W4)
     set_target_properties(wgpu_native PROPERTIES
         IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/webgpu/wgpu_native.dll"
         IMPORTED_IMPLIB "${CMAKE_CURRENT_SOURCE_DIR}/webgpu/wgpu_native.lib"
     )
     add_definitions(-DGLFW_EXPOSE_NATIVE_WIN32)
     set(OS_LIBRARIES d3dcompiler ws2_32 userenv bcrypt ntdll opengl32 Propsys RuntimeObject)
-    target_link_libraries(Engine PUBLIC wgpu_native glfw assimp glm ${OS_LIBRARIES} Jolt nfd)
+    target_link_libraries(WolrdExplorerEngine PUBLIC wgpu_native glfw assimp glm ${OS_LIBRARIES} Jolt nfd)
 
 else()
 
-    target_compile_options(Engine PRIVATE -Wall -Wextra -pedantic)
+    target_compile_options(WolrdExplorerEngine PRIVATE -Wall -Wextra -pedantic)
     set_target_properties(wgpu_native PROPERTIES
         IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/webgpu/libwgpu_native.so"
         INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}"
         INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/extern/webgpu"
     )
 
-    target_link_libraries(Engine PUBLIC wgpu_native glfw assimp glm Jolt nfd)
+    target_link_libraries(WolrdExplorerEngine PUBLIC wgpu_native glfw assimp glm Jolt nfd)
 
 endif()
 
@@ -266,7 +258,7 @@ endif()
 
 
 if (EMSCRIPTEN)
-# set_target_properties(Engine PROPERTIES SUFFIX ".html")
+# set_target_properties(WolrdExplorerEngine PROPERTIES SUFFIX ".html")
 endif()
 
 if (NOT EMSCRIPTEN)
@@ -288,3 +280,24 @@ endif()
 #     target_compile_options(App PRIVATE -pg)
 #     target_link_options(App PRIVATE -pg)
 # endif()
+
+
+########################## INSTALL #############################
+# include(GNUInstallDirs)
+# include(CMakePackageConfigHelpers)
+#
+# install(TARGETS WolrdExplorerEngine EXPORT WolrdExplorerEngineTargets
+#         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+#         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+#         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+#         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# install(EXPORT WolrdExplorerEngineTargets
+#         NAMESPACE WolrdExplorerEngine::
+#         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/WolrdExplorerEngine)
+#
+# configure_package_config_file(cmake/WolrdExplorerEngineConfig.cmake.in
+#         ${CMAKE_CURRENT_BINARY_DIR}/WolrdExplorerEngineConfig.cmake
+#         INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/WolrdExplorerEngine)
+# install(FILES ${CMAKE_CURRENT_BINARY_DIR}/WolrdExplorerEngineConfig.cmake
+#         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/WolrdExplorerEngine)

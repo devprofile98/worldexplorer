@@ -1,7 +1,9 @@
 
+#include "binding_group.h"
 #include "glm/fwd.hpp"
 #include "gpu_buffer.h"
 #include "input_manager.h"
+#include "pipeline.h"
 #include "rendererResource.h"
 #include <cstdint>
 #include <functional>
@@ -9,7 +11,16 @@
 #include <glm/gtc/matrix_transform.hpp> // translate, rotate, scale, perspective, ortho
 #include <glm/gtc/type_ptr.hpp> // glm::value_ptr, for uploading to buffers
 #include <string>
+#include <sys/types.h>
+#include <unordered_set>
 #include <vector>
+#include <webgpu/webgpu.h>
+
+struct alignas(16) ShaderRuntimeParams {
+  glm::vec2 screenSize;
+  glm::vec2 mouseCoords;
+  float time;
+};
 
 struct alignas(16) Item {
   glm::vec2 size;   // between 0 and 1
@@ -26,18 +37,49 @@ struct Context; // forward declaration
 }
 
 namespace gui {
-enum class LayoutType { Absolute, Relative };
+enum class LayoutType : uint8_t { Invalid, Absolute, Relative };
 
-// using AnchorType = int (GUINode::*)();
+template <typename T> struct Pool {
 
-enum class Edge : uint8_t { Top, Bottom, Left, Right, CenterX, CenterY };
+  Pool(size_t initialSize) {
+    userStorage.reserve(initialSize); // reserving 200 element in advance
+  }
+
+  template <typename... Arg> void consume(Arg &&...args) {
+    if (freeIndexList.empty()) {
+      userStorage.emplace_back(args...);
+    } else {
+      int v = *freeIndexList.begin();
+      userStorage[v] = T{args...};
+      freeIndexList.erase(freeIndexList.begin());
+    }
+  }
+
+  uint16_t nextIndex() {
+    if (freeIndexList.empty()) {
+      return userStorage.size();
+    }
+    int v = *freeIndexList.begin();
+    return v;
+  }
+
+  void free(size_t index) { freeIndexList.insert(index); }
+
+  T &operator[](size_t idx) { return userStorage[idx]; }
+
+  std::vector<T> userStorage;
+  std::unordered_set<size_t> freeIndexList;
+};
+
+using IdxType = uint16_t;
+static constexpr IdxType None = 0xFFFF; // std::numeric_limits<IdxType>::max();
 
 struct AnchorType {
-  GUINode *node = nullptr;
-  Edge edge = Edge::Top;
+  IdxType node = None;
+  uint8_t edge = 0;
   bool isSet = false;
 
-  int resolve() const;
+  int resolve(gui::Context *) const;
 };
 //
 struct Anchor {
@@ -45,6 +87,17 @@ struct Anchor {
   AnchorType bottom;
   AnchorType left;
   AnchorType right;
+  AnchorType centerIn;
+
+  enum {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    Center,
+    CenterX,
+    CenterY,
+  };
 };
 
 struct Margin {
@@ -59,6 +112,26 @@ struct Layout {
   Anchor anchor{};
   Margin margin{};
 };
+
+struct Center {
+  LayoutType type = LayoutType::Invalid;
+  uint16_t x = 0;
+  uint16_t y = 0;
+};
+
+struct Size {
+  struct {
+    uint16_t value;
+    LayoutType type = LayoutType::Invalid;
+    uint8_t axis = 0;
+  } width;
+  struct {
+    uint16_t value;
+    LayoutType type = LayoutType::Invalid;
+    uint8_t axis = 1;
+  } height;
+};
+
 } // namespace gui
 
 using nodeId = uint32_t;
@@ -70,67 +143,55 @@ struct Hover {
 };
 
 using InputEvents = std::variant<Click, Move, Scroll, Hover>;
+using onValueChanged = std::function<void(float, void *)>;
+
+struct RectState {};
+
+struct ButtonState {
+  std::string text;
+};
+
+struct SliderState {
+  onValueChanged mOnValueChangedCb = nullptr;
+  float min = 0, max = 1, value = 0.3;
+};
 
 struct GUINode {
   using onClickCallback =
-      std::function<void(const Click &, GUINode *self, void *userData)>;
+      std::function<void(const Click &, GUINode &self, void *userData)>;
   using onHoverCallback = std::function<void(bool enter, const Move &,
-                                             GUINode *self, void *userData)>;
-  GUINode(gui::Context *ctx, nodeId id, Item item,
-          onClickCallback onClick = nullptr, onHoverCallback onHover = nullptr);
-  gui::Context *ctx = nullptr;
-  gui::Layout layout;
+                                             GUINode &self, void *userData)>;
+  using StateType = std::variant<RectState, ButtonState, SliderState>;
+  GUINode(gui::Context *ctx, gui::IdxType pid, nodeId id, Item item,
+          StateType state, onClickCallback onClick = nullptr,
+          onHoverCallback onHover = nullptr);
   Item item;
+  gui::Layout layout;
   onClickCallback onClick = nullptr;
   onHoverCallback onHover = nullptr;
+  std::vector<gui::IdxType> childrens;
+  gui::Center center;
+  gui::Size size;
+  StateType state;
   void *userData = nullptr;
-  GUINode *parent = nullptr;
-  std::vector<GUINode *> childrens;
+  gui::Context *ctx = nullptr;
+  bool layoutManaged = true;
   nodeId id;
   gpuId bid; // index into the gpu buffer
+  gui::IdxType parent = gui::None;
 
-  virtual void handleEvent(InputEvents &event) {}
+  void handleEvent(GUINode &n, InputEvents &ev);
+  void computeLayout(GUINode &n);
 
   int top(void);
   int bottom(void);
   int left(void);
   int right(void);
+  int centerx(void);
+  int centery(void);
 
   GUINode &setCenterX(size_t x);
   GUINode &setCenterY(size_t y);
-};
-
-struct Rectangle : public GUINode {
-  Rectangle(gui::Context *ctx, nodeId id, size_t width, size_t height,
-            size_t centerX, size_t centerY, glm::vec4 color,
-            onClickCallback cb = nullptr, onHoverCallback hcb = nullptr);
-};
-
-struct Button : public GUINode {
-  Button(gui::Context *ctx, nodeId id, const Item &container,
-         const std::string &text, onClickCallback cb = nullptr,
-         onHoverCallback hcb = nullptr);
-
-  void handleEvent(InputEvents &event) override;
-
-private:
-  std::string text{};
-};
-
-struct Slider : public GUINode {
-  using onValueChanged = std::function<void(void *)>;
-  Slider(gui::Context *ctx, nodeId id, float min, float max, float initialValue,
-         onClickCallback cb, onValueChanged onValueCb = nullptr);
-  void setValue(float value);
-  float getValue() const;
-  float *getValuePtr();
-  void setBounds(float min, float max);
-  void handleEvent(InputEvents &event) override;
-
-private:
-  onValueChanged mOnValueChangedCb = nullptr;
-  float min = 0, max = 1, value = 0.3;
-  GUINode *knob = nullptr;
 };
 
 Item rectangle(uint32_t width, uint32_t height, uint32_t center_x,
@@ -140,7 +201,8 @@ Item rectangle(uint32_t width, uint32_t height, uint32_t center_x,
 Item circle(float radius, uint32_t center_x, uint32_t center_y,
             glm::vec4 color);
 
-void traverseBFS(GUINode *node, std::vector<Item> &out);
+void traverseBFS(GUINode &node, std::vector<Item> &out,
+                 std::vector<gui::IdxType> &drawOrder);
 
 struct GuiMouseMoveHandler : public MouseMoveListener, MouseButtonListener {
   void onMouseMove(MouseEvent event) override;
@@ -152,18 +214,42 @@ struct GuiMouseMoveHandler : public MouseMoveListener, MouseButtonListener {
 namespace gui {
 
 struct Context {
-  void init(RendererResource *rc, size_t width, size_t height);
+  void init(RendererResource *rc, size_t width, size_t height,
+            WGPUTextureFormat format, const std::filesystem::path &shaderPath);
+  void draw(WGPUCommandEncoder encoder, WGPUTextureView target);
   void tick();
-  void addToPropertyUpdateList(GUINode *);
+  void addToPropertyUpdateList(GUINode &node);
+
+  IdxType CreateNode(IdxType parent, Item item,
+                     GUINode::onClickCallback onClick = nullptr,
+                     GUINode::onHoverCallback onHover = nullptr);
+  IdxType CreateButton(IdxType parent, Item item,
+                       const std::string &tetx = "Button",
+                       GUINode::onClickCallback onClick = nullptr,
+                       GUINode::onHoverCallback onHover = nullptr);
+  IdxType CreateSlider(IdxType parent, Item item, float min, float max,
+                       float value, GUINode::onClickCallback onClick,
+                       onValueChanged onValueChange);
+  IdxType CreateRect();
+
   Buffer itemStorageBuffer;
   std::vector<Item> itemCache = {};
-  std::unordered_map<gpuId, GUINode *> propertiesUpdateQueue = {};
-  GUINode *rootNode = nullptr;
+  std::vector<IdxType> drawOrderIdxs =
+      {}; // indices used to index the gpubuffer of Node:item, cheaper to
+          // recompute the layouts
+  std::unordered_map<gpuId, IdxType> propertiesUpdateQueue = {};
+  IdxType rootNodeIdx;
   bool isDirty = false;
-  std::vector<GUINode *> itemsHovered = {};
+  std::vector<IdxType> itemsHovered = {};
+  Pool<GUINode> pool{200};
+  ShaderRuntimeParams runtimeParams = {};
 
 private:
   RendererResource *resources = nullptr;
+  Pipeline *mPipeline;
+  BindingGroup mBindingGroup;
+  Buffer mVertexBuffer;
+  Buffer runtimeParamsBuffer;
 };
 
 }; // namespace gui

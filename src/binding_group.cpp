@@ -151,7 +151,7 @@ BindingGroup::BindingGroup(/* args */) { mEntries.reserve(20); }
 
 BindingGroup::~BindingGroup() {}
 
-void BindingGroup::add(WGPUBindGroupLayoutEntry entry) { mEntries.push_back(entry); }
+void BindingGroup::add(WGPUBindGroupLayoutEntry entry) { mEntries.emplace_back(entry); }
 
 BindingGroup& BindingGroup::addTexture(uint32_t bindingNumber, BindGroupEntryVisibility visibleTo,
                                        TextureSampleType sampleType, TextureViewDimension viewDim) {
@@ -269,6 +269,7 @@ WGPUBindGroupLayout BindingGroup::createLayout(const RendererResource& resource,
     mBindGroupLayoutDesc.entryCount = this->getEntryCount();
     mBindGroupLayoutDesc.entries = this->getEntryData();
 
+    std::cout << "Enteries are " << mBindGroupLayoutDesc.entryCount << " " << mBindGroupLayoutDesc.entries << "\n";
     mBindGroupLayout = wgpuDeviceCreateBindGroupLayout(resource.device, &mBindGroupLayoutDesc);
 
     return mBindGroupLayout;

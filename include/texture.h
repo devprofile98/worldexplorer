@@ -27,11 +27,11 @@ class Registery;
 
 enum class TextureDimension { TEX_UNDEFINED, TEX_1D, TEX_2D, TEX_3D };
 
-void initializeMipmapCompute(Application* app);
+void initializeMipmapCompute(RendererResource* rc, const std::filesystem::path& compute_path);
 
 class Texture {
     public:
-        Texture(WGPUDevice wgpuDevice, uint32_t width, uint32_t height, TextureDimension dimension,
+        Texture(WGPUDevice wgpuDevice, uint32_t width, uint32_t height, uint8_t channels, TextureDimension dimension,
                 WGPUTextureUsage flags = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst,
                 WGPUTextureFormat textureFormat = WGPUTextureFormat_RGBA8Unorm, uint32_t extent = 1,
                 std::string textureLabel = "texture label");
@@ -99,6 +99,7 @@ class Texture {
         bool mHasAlphaChannel = false;
         size_t mWidth = 0;
         size_t mHeight = 0;
+        uint8_t mChannelNum = 0;
 };
 
 class TextureLoader {

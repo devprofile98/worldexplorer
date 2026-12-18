@@ -1,0 +1,6 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+# find_dependency(...) lines for each PUBLIC dependency go here, later
+
+include("${CMAKE_CURRENT_LIST_DIR}/WolrdExplorerEngineTargets.cmake")

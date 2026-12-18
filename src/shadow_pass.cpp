@@ -52,13 +52,18 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
     constexpr uint32_t screen = 2048;
     auto& rc = mApp->getRendererResource();
     mNumOfCascades = cascadeNumber;
-    mRenderTarget = new Texture{rc.device, screen, screen, TextureDimension::TEX_2D,
+    mRenderTarget = new Texture{rc.device,
+                                screen,
+                                screen,
+                                4,
+                                TextureDimension::TEX_2D,
                                 WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment};
     mRenderTarget->setDefaultTextureView(mRenderTarget->createView());
 
     mShadowDepthTexture = new Texture{rc.device,
                                       screen,
                                       screen,
+                                      4,
                                       TextureDimension::TEX_2D,
                                       WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,
                                       WGPUTextureFormat_Depth24Plus,

@@ -219,7 +219,7 @@ void Application::initializePipeline() {
 #endif
 
     // creating default diffuse texture
-    mDefaultDiffuse = new Texture{mRendererResource->device, 1, 1, TextureDimension::TEX_2D};
+    mDefaultDiffuse = new Texture{mRendererResource->device, 1, 1, 4, TextureDimension::TEX_2D};
     WGPUTextureView default_diffuse_texture_view = mDefaultDiffuse->createView();
     mDefaultDiffuse->setDefaultTextureView(default_diffuse_texture_view);
     std::vector<uint8_t> texture_data = {255, 0, 255, 255};  // Purple color for Default texture color
@@ -227,7 +227,7 @@ void Application::initializePipeline() {
     mDefaultDiffuse->uploadToGPU(mRendererResource->queue);
 
     // Creating default meatlic-roughness texture
-    mDefaultMetallicRoughness = new Texture{mRendererResource->device, 1, 1, TextureDimension::TEX_2D};
+    mDefaultMetallicRoughness = new Texture{mRendererResource->device, 1, 1, 4, TextureDimension::TEX_2D};
     WGPUTextureView default_metallic_roughness_texture_view = mDefaultMetallicRoughness->createView();
     mDefaultMetallicRoughness->setDefaultTextureView(default_metallic_roughness_texture_view);
     texture_data = {255, 120, 10, 255};
@@ -235,7 +235,7 @@ void Application::initializePipeline() {
     mDefaultMetallicRoughness->uploadToGPU(mRendererResource->queue);
 
     // Creating default normal-map texture
-    mDefaultNormalMap = new Texture{mRendererResource->device, 1, 1, TextureDimension::TEX_2D};
+    mDefaultNormalMap = new Texture{mRendererResource->device, 1, 1, 4, TextureDimension::TEX_2D};
     WGPUTextureView default_normal_map_view = mDefaultNormalMap->createView();
     mDefaultNormalMap->setDefaultTextureView(default_normal_map_view);
     texture_data = {220, 220, 220, 255};
@@ -615,7 +615,8 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
     mTextureRegistery = new Registery<std::string, Texture>{};
     mTextureRegistery->mLoader.device = render_device;
 
-    initializeMipmapCompute(this);
+    initializeMipmapCompute(&getRendererResource(),
+                            getBinaryPathAbsolute() / ".." / "resources" / "shaders" / "mipmap.wgsl");
 
     mMaterialRegistery = new MaterialRegistery{};
 
@@ -718,6 +719,7 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
     shadow_converterd = new Texture{getRendererResource().device,
                                     256,
                                     256,
+                                    4,
                                     TextureDimension::TEX_2D,
                                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,
                                     WGPUTextureFormat_BGRA8Unorm,
@@ -728,6 +730,7 @@ bool Application::initialize(const char* windowName, uint16_t width, uint16_t he
     shadow_converterd2 = new Texture{getRendererResource().device,
                                      256,
                                      256,
+                                     4,
                                      TextureDimension::TEX_2D,
                                      WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,
                                      WGPUTextureFormat_BGRA8Unorm,
@@ -1268,6 +1271,7 @@ bool Application::initDepthBuffer() {
     mDepthTexture = new Texture{this->getRendererResource().device,
                                 static_cast<uint32_t>(mWindow->mWindowSize.x),
                                 static_cast<uint32_t>(mWindow->mWindowSize.y),
+                                4,
                                 TextureDimension::TEX_2D,
                                 WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,
                                 depth_texture_format,
@@ -1305,6 +1309,7 @@ bool Application::createHDRTexture() {
     mHDRTexture = new Texture{getRendererResource().device,
                               static_cast<uint32_t>(mWindow->mWindowSize.x),
                               static_cast<uint32_t>(mWindow->mWindowSize.y),
+                              4,
                               TextureDimension::TEX_2D,
                               WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,  // important: both
                               hdrFormat,
