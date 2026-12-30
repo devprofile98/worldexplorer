@@ -1,7 +1,10 @@
 
 #include "gui.h"
+#include "glm/fwd.hpp"
+#include "glm/gtx/string_cast.hpp"
 #include "input_manager.h"
 #include "renderpass.h"
+#include "utils.h"
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -44,11 +47,11 @@ int gui::AnchorType::resolve(gui::Context *ctx) const {
   return 0;
 }
 
-GUINode::GUINode(gui::Context *ctx, gui::IdxType pid, nodeId id, Item item,
+GUINode::GUINode(gui::Context *ctx, gui::IdxType pid, nodeId id,
                  StateType state, onClickCallback onClick,
                  onHoverCallback onHover)
-    : ctx(ctx), id(id), item(item), state(state), onClick(onClick),
-      onHover(onHover), parent(pid) {}
+    : ctx(ctx), id(id), state(state), onClick(onClick), onHover(onHover),
+      parent(pid) {}
 
 void GUINode::handleEvent(GUINode &n, InputEvents &ev) {
 
@@ -56,10 +59,11 @@ void GUINode::handleEvent(GUINode &n, InputEvents &ev) {
     if (auto *click = std::get_if<Click>(&ev)) {
 
       auto &knob = n.ctx->pool[n.childrens[0]];
-      auto lo = n.item.center.x - n.item.size.x / 2;
-      auto hi = n.item.center.x + n.item.size.x / 2;
+      auto &knob_item = n.ctx->itemPool[n.childrens[0]];
+      auto lo = knob_item.center.x - knob_item.size.x / 2;
+      auto hi = knob_item.center.x + knob_item.size.x / 2;
       auto ss_value = std::clamp((float)click->xPos, lo, hi);
-      auto in_range_value = ((ss_value - lo) / (hi - lo)) * n.item.size.x;
+      auto in_range_value = ((ss_value - lo) / (hi - lo)) * knob_item.size.x;
       s->value = ((ss_value - lo) / (hi - lo)) * (s->max - s->min);
       knob.setCenterX((lo) + in_range_value);
       s->mOnValueChangedCb(s->value, n.userData);
@@ -73,7 +77,7 @@ void GUINode::handleEvent(GUINode &n, InputEvents &ev) {
     }
 
   } else if (auto *b = std::get_if<ButtonState>(&n.state)) {
-    std::cout << "Button " << b->text << std::endl;
+    std::cout << "Button: " << b->text << std::endl;
 
     if (auto *click = std::get_if<Click>(&ev)) {
       if (n.onClick != nullptr) {
@@ -92,40 +96,93 @@ void GUINode::handleEvent(GUINode &n, InputEvents &ev) {
 void GUINode::computeLayout(GUINode &n) {
   if (n.parent) {
     auto &pnode = n.ctx->pool[n.parent];
+    auto &pitem = n.ctx->itemPool[n.parent];
     if (auto *s = std::get_if<SliderState>(&pnode.state)) {
-      // auto value = std::min(std::max(s->value, s->min), s->max); // or just
-      // clamp
-      float cvt_value = (s->value) * pnode.item.size.x;
+      float cvt_value = (s->value) * pitem.size.x;
       std::cout << "--------------------- " << (s->value) << std::endl;
-      n.setCenterX((pnode.item.center.x - pnode.item.size.x / 2.0) + cvt_value);
-      n.setCenterY(pnode.item.center.y);
-    } else if (auto *b = std::get_if<ButtonState>(&n.state)) {
+      n.setCenterX((pitem.center.x - pitem.size.x / 2.0) + cvt_value);
+      n.setCenterY(pitem.center.y);
+    } else if (auto *b = std::get_if<TextState>(&n.state)) {
+      // auto &pnode = n.ctx->pool[n.parent];
+      // auto &pitem = n.ctx->itemPool[n.parent];
+      // for (const auto &t : pnode.childrens) {
+      //   std::cout << "text button called\n";
+      //   n.ctx->itemPool[t].center = pitem.center;
+      // }
     }
   }
 }
 
-int GUINode::top() { return item.center.y - item.size.y / 2; }
-int GUINode::bottom() { return item.center.y + item.size.y / 2; }
-int GUINode::left() { return item.center.x - item.size.x / 2; }
-int GUINode::right() { return item.center.x + item.size.x / 2; }
-int GUINode::centerx() { return item.center.x; }
-int GUINode::centery() { return item.center.y; }
+void GUINode::onLayoutTick(GUINode &n) {
+  if (auto *s = std::get_if<SliderState>(&n.state)) {
+
+  } else if (auto *b = std::get_if<ButtonState>(&n.state)) {
+    size_t text_len = b->text.size();
+    auto &item = n.ctx->itemPool[n.id];
+    auto start_x = 0;
+    // text_len % 2 == 1 ? (50 * (text_len / 2)) : (50 * (text_len / 2));
+    for (const auto d : b->text) {
+      start_x +=
+          n.ctx->fmanager.fontInfoCache[{"arial", 80}].selector[d].advance;
+    }
+    start_x /= 2.0;
+    std::cout << "Item center is " << glm::to_string(item.center) << " "
+              << start_x << std::endl;
+    start_x = item.center.x - start_x;
+    for (const auto &t : n.childrens) {
+      auto &char_node = n.ctx->pool[t];
+      if (auto *c = std::get_if<TextState>(&char_node.state)) {
+        auto &c_info =
+            n.ctx->fmanager.fontInfoCache[{"arial", 80}].selector[c->c];
+
+        auto &g_center = n.ctx->itemPool[t].center;
+        g_center = {start_x + c_info.advance / 2.0f + c_info.bearing_left,
+                    item.center.y};
+        start_x += c_info.advance;
+      }
+    }
+  }
+}
+
+int GUINode::top() {
+  auto &item = ctx->itemPool[id];
+  return item.center.y - item.size.y / 2;
+}
+int GUINode::bottom() {
+  auto &item = ctx->itemPool[id];
+  return item.center.y + item.size.y / 2;
+}
+int GUINode::left() {
+  auto &item = ctx->itemPool[id];
+  return item.center.x - item.size.x / 2;
+}
+int GUINode::right() {
+  auto &item = ctx->itemPool[id];
+  return item.center.x + item.size.x / 2;
+}
+int GUINode::centerx() {
+  auto &item = ctx->itemPool[id];
+  return item.center.x;
+}
+int GUINode::centery() {
+  auto &item = ctx->itemPool[id];
+  return item.center.y;
+}
 
 GUINode &GUINode::setCenterX(size_t x) {
   ctx->addToPropertyUpdateList(*this);
-  item.center.x = x;
+  ctx->itemPool[id].center.x = x;
   return *this;
 }
 
 GUINode &GUINode::setCenterY(size_t y) {
   ctx->addToPropertyUpdateList(*this);
-  item.center.y = y;
+  ctx->itemPool[id].center.y = y;
   return *this;
 }
 
-void traverseBFS(GUINode &node, std::vector<Item> &out,
-                 std::vector<gui::IdxType> &drawOrder) {
-  node.bid = out.size();
+void traverseBFS(GUINode &node, std::vector<uint32_t> &drawOrder) {
+  node.bid = node.id;
   auto &anc = node.layout.anchor;
   auto &lay = node.layout;
 
@@ -133,29 +190,34 @@ void traverseBFS(GUINode &node, std::vector<Item> &out,
   int height = 0;
   int center_x = 0;
   int center_y = 0;
+  auto &item = node.ctx->itemPool[node.id];
+  if (node.id == 4) {
+    std::cout << "\n";
+    // item.color.a -= 0.3;
+  }
 
   if (!node.layoutManaged) {
     node.computeLayout(node);
   } else {
 
-    width = node.item.size.x;
-    height = node.item.size.y;
+    width = item.size.x;
+    height = item.size.y;
 
     if (node.parent != gui::None) {
       GUINode &parent = node.ctx->pool[node.parent];
+      auto &pitem = node.ctx->itemPool[node.parent];
       auto &sz = node.size;
 
       if (sz.width.type == gui::LayoutType::Relative) {
-        width = (sz.width.axis == 0 ? parent.item.size.x : parent.item.size.y) *
+        width = (sz.width.axis == 0 ? pitem.size.x : pitem.size.y) *
                 (sz.width.value / 100.0f);
       } else if (sz.width.type == gui::LayoutType::Absolute) {
         width = sz.width.value;
       }
 
       if (sz.height.type == gui::LayoutType::Relative) {
-        height =
-            (sz.height.axis == 0 ? parent.item.size.x : parent.item.size.y) *
-            (sz.height.value / 100.0f);
+        height = (sz.height.axis == 0 ? pitem.size.x : pitem.size.y) *
+                 (sz.height.value / 100.0f);
       } else if (sz.height.type == gui::LayoutType::Absolute) {
         height = sz.height.value;
       }
@@ -170,7 +232,7 @@ void traverseBFS(GUINode &node, std::vector<Item> &out,
       } else if (anc.right.isSet) {
         center_x = anc.right.resolve(node.ctx) - width / 2;
       } else {
-        center_x = node.item.center.x;
+        center_x = item.center.x;
       }
     }
 
@@ -183,7 +245,7 @@ void traverseBFS(GUINode &node, std::vector<Item> &out,
       } else if (anc.bottom.isSet) {
         center_y = anc.bottom.resolve(node.ctx) - height / 2;
       } else {
-        center_y = node.item.center.y;
+        center_y = item.center.y;
       }
     }
 
@@ -213,16 +275,17 @@ void traverseBFS(GUINode &node, std::vector<Item> &out,
 
     // std::cout << "width: " << width << " height: " << height << " center( "
     //           << center_x << ", " << center_y << ")" << std::endl;
-    node.item.size = {width, height};
-    node.item.center = {center_x + (lay.margin.left - lay.margin.right),
-                        center_y + (lay.margin.top - lay.margin.bottom)};
+    item.size = {width, height};
+    item.center = {center_x + (lay.margin.left - lay.margin.right),
+                   center_y + (lay.margin.top - lay.margin.bottom)};
   }
 
-  out.push_back(node.item);
   drawOrder.push_back(node.id);
 
+  node.onLayoutTick(node);
+
   for (auto &c : node.childrens) {
-    traverseBFS(node.ctx->pool[c], out, drawOrder);
+    traverseBFS(node.ctx->pool[c], drawOrder);
   }
 }
 
@@ -259,12 +322,12 @@ bool clickNode(const Click &click, GUINode &node) {
 
 void findNodeUnderMouse(GUINode &node, const Move &move,
                         std::vector<gui::IdxType> &hoveredNodeStorage) {
+  auto &item = node.ctx->itemPool[node.id];
+  auto cx = item.center.x;
+  auto cy = item.center.y;
 
-  auto cx = node.item.center.x;
-  auto cy = node.item.center.y;
-
-  auto sx = node.item.size.x;
-  auto sy = node.item.size.y;
+  auto sx = item.size.x;
+  auto sy = item.size.y;
 
   bool is_hovered = false;
   if (move.xPos > cx - sx / 2.0 && move.xPos < cx + sx / 2.0) {
@@ -281,12 +344,12 @@ void findNodeUnderMouse(GUINode &node, const Move &move,
 }
 
 void findAndClickNodeUnderMouse(GUINode &node, const Click &click) {
+  auto &item = node.ctx->itemPool[node.id];
+  auto cx = item.center.x;
+  auto cy = item.center.y;
 
-  auto cx = node.item.center.x;
-  auto cy = node.item.center.y;
-
-  auto sx = node.item.size.x;
-  auto sy = node.item.size.y;
+  auto sx = item.size.x;
+  auto sy = item.size.y;
 
   bool is_hovered = false;
   if (click.xPos > cx - sx / 2.0 && click.xPos < cx + sx / 2.0) {
@@ -299,7 +362,7 @@ void findAndClickNodeUnderMouse(GUINode &node, const Click &click) {
   if (!is_hovered)
     return;
   for (auto &c : node.childrens) {
-    std::cout << "koooft " << c << "\n ";
+    // std::cout << "koooft " << c << "\n ";
     findAndClickNodeUnderMouse(node.ctx->pool[c], click);
   }
 }
@@ -339,7 +402,7 @@ void GuiMouseMoveHandler::onMouseMove(MouseEvent event) {
     } else {
       auto ev = InputEvents{Hover{move, false}};
       ctx->pool[*it].handleEvent(ctx->pool[*it], ev);
-      std::cout << "Node removed " << (*it) << std::endl;
+      std::cout << "Node removed from hover watch " << (*it) << std::endl;
       it = ctx->itemsHovered.erase(it); // erase returns the next valid iterator
     }
   }
@@ -357,8 +420,13 @@ void Context::init(RendererResource *rc, size_t width, size_t height,
                    const std::filesystem::path &shaderPath) {
   resources = rc;
 
-  itemStorageBuffer.setSize(sizeof(Item) * 100)
+  itemStorageBuffer.setSize(sizeof(Item) * 1000)
       .setLabel("gui item storage")
+      .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Storage)
+      .create(resources);
+
+  drawOrderIdxsBuffer.setSize(sizeof(uint32_t) * 1000)
+      .setLabel("item draw order gbuffer")
       .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Storage)
       .create(resources);
 
@@ -379,6 +447,27 @@ void Context::init(RendererResource *rc, size_t width, size_t height,
   float time = 0;
   runtimeParamsBuffer.queueWrite(&time);
 
+  fmanager.load("neonika", "Neonika-Solid.ttf", 80);
+  fmanager.load("neonika", "Neonika-Solid.ttf", 20);
+  fmanager.load("arial", "arial.ttf", 80);
+  fmanager.load("arial", "arial.ttf", 40);
+
+  fmanager.init(rc);
+  WGPUTextureView atlas_texture_view = fmanager.atlas_texture->createView();
+
+  WGPUSamplerDescriptor samplerDesc = {};
+  samplerDesc.addressModeU = WGPUAddressMode_ClampToEdge;
+  samplerDesc.addressModeV = WGPUAddressMode_ClampToEdge;
+  samplerDesc.addressModeW = WGPUAddressMode_ClampToEdge;
+  samplerDesc.magFilter = WGPUFilterMode_Linear;
+  samplerDesc.minFilter = WGPUFilterMode_Linear;
+  samplerDesc.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+  samplerDesc.lodMinClamp = 0.0f;
+  samplerDesc.lodMaxClamp = 0.0f;
+  samplerDesc.compare = WGPUCompareFunction_Undefined;
+  samplerDesc.maxAnisotropy = 1.0;
+  auto default_sampler = wgpuDeviceCreateSampler(rc->device, &samplerDesc);
+
   // Initialize pipeline
   WGPUBindGroupLayout bind_group_layout =
       mBindingGroup
@@ -386,6 +475,13 @@ void Context::init(RendererResource *rc, size_t width, size_t height,
                      BufferBindingType::UNIFORM, runtimeParamsBuffer)
           .addBuffer(1, BindGroupEntryVisibility::VERTEX_FRAGMENT,
                      BufferBindingType::STORAGE_READONLY, itemStorageBuffer)
+          .addBuffer(2, BindGroupEntryVisibility::VERTEX_FRAGMENT,
+                     BufferBindingType::STORAGE_READONLY, drawOrderIdxsBuffer)
+          .addTexture(3, BindGroupEntryVisibility::FRAGMENT,
+                      TextureSampleType::FLAOT, TextureViewDimension::VIEW_2D,
+                      atlas_texture_view)
+          .addSampler(4, BindGroupEntryVisibility::FRAGMENT,
+                      SampleType::Filtering, default_sampler)
           .createLayout(*rc, "binding group layout");
   mBindingGroup.create(*rc, mBindingGroup.getBindingData());
 
@@ -425,8 +521,8 @@ void Context::draw(WGPUCommandEncoder encoder, WGPUTextureView target) {
                                              sizeof(QuadVertices));
         wgpuRenderPassEncoderSetBindGroup(
             render_pass_encoder, 0, mBindingGroup.getBindGroup(), 0, nullptr);
-        wgpuRenderPassEncoderDraw(render_pass_encoder, 6, itemCache.size(), 0,
-                                  0);
+        wgpuRenderPassEncoderDraw(render_pass_encoder, 6,
+                                  itemPool.userStorage.size(), 0, 0);
         wgpuRenderPassEncoderEnd(render_pass_encoder);
       });
 }
@@ -439,50 +535,96 @@ void Context::tick() {
   // in case of layout change, or node addition/deletion
   if (isDirty) {
     isDirty = false;
-    itemCache.clear();
+    // itemCache.clear();
     drawOrderIdxs.clear();
-    traverseBFS(pool[rootNodeIdx], itemCache, drawOrderIdxs);
-    itemStorageBuffer.queueWrite(0, itemCache.data(),
-                                 itemCache.size() * sizeof(Item));
+    traverseBFS(pool[rootNodeIdx], drawOrderIdxs);
+
+    itemStorageBuffer.queueWrite(0, itemPool.userStorage.data(),
+                                 itemPool.userStorage.size() * sizeof(Item));
+    drawOrderIdxsBuffer.queueWrite(0, drawOrderIdxs.data(),
+                                   drawOrderIdxs.size() * sizeof(uint32_t));
   }
 
   // individual Nodes update the Item property
   for (auto &[bid, node_idx] : propertiesUpdateQueue) {
-    auto &node = pool[node_idx];
-    itemStorageBuffer.queueWrite(bid * sizeof(Item), &node.item, sizeof(Item));
+    // auto &node = pool[node_idx];
+    auto &item = itemPool[node_idx];
+    itemStorageBuffer.queueWrite(bid * sizeof(Item), &item, sizeof(Item));
   }
   propertiesUpdateQueue.clear();
 }
 
 void Context::addToPropertyUpdateList(GUINode &node) {
-
-  propertiesUpdateQueue[node.bid] = node.id;
+  propertiesUpdateQueue[node.id] = node.id;
 }
 
 IdxType Context::CreateNode(IdxType parent, Item item,
                             GUINode::onClickCallback onClick,
                             GUINode::onHoverCallback onHover) {
-  IdxType iid = pool.nextIndex();
-  pool.consume(this, parent, iid, item, GUINode::StateType{}, onClick, onHover);
-  if (parent != None) {
-    pool[parent].childrens.push_back(iid);
-  }
-  return iid;
+  return setupNode(parent, item, GUINode::StateType{}, onClick, onHover);
 }
 
 IdxType Context::CreateButton(IdxType parent, Item item,
                               const std::string &text,
+                              const std::string fontFamily, int fontSize,
+                              const glm::vec4 &foregroundColor,
                               GUINode::onClickCallback onClick,
                               GUINode::onHoverCallback onHover) {
 
-  GUINode::StateType state = ButtonState{.text = text};
-  IdxType iid = pool.nextIndex();
-  pool.consume(this, parent, iid, item, state, onClick, onHover);
-  if (parent != None) {
-    pool[parent].childrens.push_back(iid);
+  GUINode::StateType state =
+      ButtonState{.text = text, .fontFamily = fontFamily, .size = fontSize};
+  auto btn_idx = setupNode(parent, item, state, onClick, onHover);
+  auto &btn_node = pool[btn_idx];
+  int i = 0;
+  for (const auto &t : text) {
+    std::cout << "Node setup for characetr: " << t << std::endl;
+    auto t_id = setupNode(
+        btn_idx,
+        rectangle(
+            fmanager.fontInfoCache[{fontFamily, fontSize}].selector[t].width,
+            fmanager.fontInfoCache[{fontFamily, fontSize}].selector[t].height,
+            50 + i, 50 + item.center.y, foregroundColor),
+        TextState{.c = t}, nullptr, nullptr);
+    pool[t_id].layoutManaged = false;
+    auto &node_item = itemPool[t_id];
+    node_item.textureId = 0;
+    auto cbuf = fmanager.fontInfoCache[{fontFamily, fontSize}].selector[t];
+    node_item.uvRect = cbuf.uvRect;
   }
-  return iid;
+
+  std::cout << "Button node childs are : " << btn_node.childrens.size()
+            << std::endl;
+  return btn_idx;
 }
+
+// IdxType Context::CreateText(IdxType parent, const std::string &text,
+//                             const std::string fontFamily, int fontSize,
+//                             const glm::vec4 &foregroundColor,
+//                             GUINode::onClickCallback onClick,
+//                             GUINode::onHoverCallback onHover) {
+//
+//   auto container_node_idx = setupNode(parent, item, state, onClick, onHover);
+//   for (const auto &t : text) {
+//     std::cout << "Node setup for characetr: " << t << std::endl;
+//     auto t_id = setupNode(
+//         container_node_idx,
+//         rectangle(
+//             fmanager.fontInfoCache[{fontFamily, fontSize}].selector[t].width,
+//             fmanager.fontInfoCache[{fontFamily,
+//             fontSize}].selector[t].height, 50 + i, 50 + item.center.y,
+//             foregroundColor),
+//         TextState{.c = t}, nullptr, nullptr);
+//     pool[t_id].layoutManaged = false;
+//     auto &node_item = itemPool[t_id];
+//     node_item.textureId = 0;
+//     auto cbuf = fmanager.fontInfoCache[{fontFamily, fontSize}].selector[t];
+//     node_item.uvRect = cbuf.uvRect;
+//   }
+//
+//   std::cout << "Button node childs are : " << btn_node.childrens.size()
+//             << std::endl;
+//   return btn_idx;
+// }
 
 IdxType Context::CreateSlider(IdxType parent, Item bar, float min, float max,
                               float value, GUINode::onClickCallback onClick,
@@ -494,21 +636,12 @@ IdxType Context::CreateSlider(IdxType parent, Item bar, float min, float max,
                                          .min = min,
                                          .max = max,
                                          .value = value};
-  IdxType barid = pool.nextIndex();
-  pool.consume(this, parent, barid, bar, state, onClick, nullptr);
-  if (parent != None) {
-    pool[parent].childrens.push_back(barid);
-  }
 
-  IdxType knob_id = pool.nextIndex();
-  pool.consume(
-      this, barid, knob_id,
+  IdxType barid = setupNode(parent, bar, state, onClick, nullptr);
+  IdxType knob_id = setupNode(
+      barid,
       circle(20, 1110 + 200, 1017.0 / 2.0 + 320, glm::vec4{0.2, 0.2, 0.9, 1.0}),
       GUINode::StateType{}, onClick, nullptr);
-
-  // std::cout << "knob id is " << knob_id << " " << pool.userStorage.size()
-  //           << std::endl;
-  pool[barid].childrens.push_back(knob_id);
 
   {
     using namespace gui;
@@ -523,4 +656,27 @@ IdxType Context::CreateSlider(IdxType parent, Item bar, float min, float max,
 }
 
 IdxType Context::CreateRect() {}
+
+IdxType Context::setupNode(gui::IdxType pid, Item item,
+                           GUINode::StateType state,
+                           GUINode::onClickCallback onClick,
+                           GUINode::onHoverCallback onHover) {
+
+  // Node and Item stored in differnet pool for efficient access, but their
+  // indices should be in sync, node_id == item_id assign the item
+  IdxType node_id = pool.nextIndex();
+  pool.consume(this, pid, node_id, state, onClick, onHover);
+  if (pid != None) {
+    pool[pid].childrens.push_back(node_id);
+  }
+
+  // assign the item
+  IdxType item_id = itemPool.nextIndex();
+  itemPool.consume(item);
+
+  isDirty = true;
+
+  assert(node_id == item_id && "Node and Item IDS are not synced!");
+  return node_id;
+}
 } // namespace gui

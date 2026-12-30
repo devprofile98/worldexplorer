@@ -101,28 +101,28 @@ class Mesh {
         void setMatreial(const std::shared_ptr<Material> mat);
         std::shared_ptr<Material> getMatreial();
 
-        unsigned int meshId;
-        std::vector<VertexAttributes> mVertexData;
-        std::vector<uint32_t> mIndexData;
-        std::shared_ptr<Texture> mTexture = nullptr;
-        std::shared_ptr<Texture> mSpecularTexture = nullptr;
-        std::shared_ptr<Texture> mNormalMapTexture = nullptr;
         Buffer mVertexBuffer = {};
         Buffer mIndexBuffer = {};
         Buffer mIndirectDrawArgsBuffer;
         Buffer mMaterialBuffer;
         Buffer mWindBuffer;
         Buffer mMeshMapIdx;
-        bool isTransparent = false;
-        WGPUBindGroup mTextureBindGroup = {};
-        std::vector<WGPUBindGroupEntry> binding_data{2};
-        WGPUBindGroup mMaterialBindGroup = {};
         ShaderMaterial mMaterial;
         WindParams mWindParams;
+        std::vector<WGPUBindGroupEntry> binding_data{2};
         std::shared_ptr<Material> mTextureMaterial = nullptr;
         std::string mMaterialName;
         std::string mName;
+        std::vector<VertexAttributes> mVertexData;
+        std::vector<uint32_t> mIndexData;
+        std::shared_ptr<Texture> mTexture = nullptr;
+        std::shared_ptr<Texture> mSpecularTexture = nullptr;
+        std::shared_ptr<Texture> mNormalMapTexture = nullptr;
+        WGPUBindGroup mTextureBindGroup = {};
+        WGPUBindGroup mMaterialBindGroup = {};
+        unsigned int meshId;
         bool mIsVisible = true;
+        bool isTransparent = false;
 };
 
 #endif  //! WEBGPUTEST_MESH_H

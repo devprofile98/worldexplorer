@@ -56,44 +56,25 @@ struct LoaderUserData {
 static void loaderCallback2(TextureLoader* loader, TextureLoader::LoadRequest* request) {
     // Heavy work: read file + generate mipmaps on CPU
     request->baseTexture->writeBaseTexture(request->path);
-    // request->baseTexture->uploadToGPU(request->queue);
-    // request->promise.set_value(request->baseTexture);
 }
 
 static void loaderCallback(TextureLoader*, TextureLoader::LoadRequest* request) {
     // load each side first
     auto* user_data = reinterpret_cast<LoaderUserData*>(request->userData);
-    // WGPUTexelCopyTextureInfo copy_texture = {};
-    // copy_texture.texture = request->baseTexture->getTexture();
-    // copy_texture.origin = {0, 0, user_data->originNum};
-
-    // std::string path = cubeTexturePath.string() + "/";
-    // path += sideNames[i];
-
     int width, height, channels;
     unsigned char* pixel_data = stbi_load(request->path.c_str(), &width, &height, &channels, 0);
-    // If data is null, loading failed.
-    // if (nullptr == pixel_data || width != uniform_width || height != uniform_height) {
-    //     std::cout << "Skybox: Textures are not uniform in size with each other: " << path.c_str() << '\n';
-    //     return;
-    // }
 
     WGPUTexelCopyBufferLayout texture_data_layout = {};
     texture_data_layout.offset = 0;
     texture_data_layout.bytesPerRow = width * 4;
     texture_data_layout.rowsPerImage = height;
 
-    WGPUExtent3D copy_size = {static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1};
+    WGPUExtent3D _ = {static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1};
 
     if (channels == 3) {
         auto buffer_data = Texture::expandToRGBA(pixel_data, height, width);
         request->baseTexture->getBuffer(user_data->originNum) = std::move(buffer_data);
-        // request->baseTexture->setBufferData(buffer_data);
-
         std::cout << "Loading texture " << request->path.c_str() << ' ' << channels << std::endl;
-        // wgpuQueueWriteTexture(user_data->app->getRendererResource().queue, &copy_texture, buffer_data.data(),
-        //                       height * width * 4, &texture_data_layout, &copy_size);
-
     } else {
         std::cout << "Skybox: No support for textures channel != 3 channels\n";
     }

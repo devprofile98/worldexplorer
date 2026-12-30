@@ -31,6 +31,13 @@ set(TRACY_ENABLE ON CACHE BOOL "Enable Tracy profiling in Debug builds" FORCE)
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/extern/imgui")
 set(IMGUI_BACKENDS_DIR "${IMGUI_DIR}/backends") # Assuming backends are inside imgui/backends
 
+
+
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FREETYPE_PKG REQUIRED freetype2)
+
+
 file(GLOB IMGUI_SOURCES
     "${IMGUI_DIR}/imgui.cpp"
     "${IMGUI_DIR}/imgui_draw.cpp"
@@ -139,6 +146,8 @@ add_library(WolrdExplorerEngine STATIC
     src/editor.cpp
     src/full_quad_converter.cpp
     src/core/audio_engine.cpp
+    src/core/gui/gui.cpp
+    src/core/gui/font.cpp
 
     ${TRACY_SOURCES}
     ${IMGUI_SOURCES}
@@ -210,6 +219,7 @@ target_include_directories(WolrdExplorerEngine PUBLIC
 
     "${IMGUI_DIR}"
     "${IMGUI_BACKENDS_DIR}" 
+    "${FREETYPE_PKG_INCLUDE_DIRS}"
 
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/extern/miniaudio"
@@ -219,6 +229,7 @@ target_include_directories(WolrdExplorerEngine PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/extern/glfw3webgpu"
     "${CMAKE_CURRENT_SOURCE_DIR}/tracy_external"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/gui"
 )
 
 set_target_properties(WolrdExplorerEngine PROPERTIES
@@ -238,7 +249,7 @@ if (MSVC)
     )
     add_definitions(-DGLFW_EXPOSE_NATIVE_WIN32)
     set(OS_LIBRARIES d3dcompiler ws2_32 userenv bcrypt ntdll opengl32 Propsys RuntimeObject)
-    target_link_libraries(WolrdExplorerEngine PUBLIC wgpu_native glfw assimp glm ${OS_LIBRARIES} Jolt nfd)
+    target_link_libraries(WolrdExplorerEngine PUBLIC wgpu_native glfw assimp glm ${OS_LIBRARIES} Jolt nfd ${FREETYPE_PKG_LIBRARIES})
 
 else()
 
@@ -249,7 +260,7 @@ else()
         INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/extern/webgpu"
     )
 
-    target_link_libraries(WolrdExplorerEngine PUBLIC wgpu_native glfw assimp glm Jolt nfd)
+    target_link_libraries(WolrdExplorerEngine PUBLIC wgpu_native glfw assimp glm Jolt nfd ${FREETYPE_PKG_LIBRARIES})
 
 endif()
 

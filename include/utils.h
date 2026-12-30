@@ -174,6 +174,7 @@ class PerfTimer {
 namespace Color {
 inline glm::vec4 toVec4(WGPUColor c) { return glm::vec4{c.r, c.g, c.b, c.a}; }
 constexpr WGPUColor LightBlue{0.52, 0.80, 0.92, 1.0};
+constexpr WGPUColor Transparent{0.0, 0.0, 0.0, 0.0};
 constexpr WGPUColor Red{1.0, 0.0, 0.0, 1.0};
 constexpr WGPUColor Green{0.0, 1.0, 0.0, 1.0};
 constexpr WGPUColor Blue{0.0, 0.0, 1.0, 1.0};

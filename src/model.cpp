@@ -92,7 +92,7 @@ Node* Node::buildNodeTree(aiNode* ainode, Node* parent, std::unordered_map<std::
     Node* node = new Node{};
 
     node->mName = ainode->mName.C_Str();
-    node->mLocalTransform = glm::mat4{1.0};  // AiToGlm(ainode->mTransformation);
+    node->mLocalTransform = AiToGlm(ainode->mTransformation);
     node->mParent = parent;
 
     // store mesh indices attached to this node
@@ -124,6 +124,25 @@ void populateGlobalMeshesTransformationBuffer(Application* app, Node* node, std:
     }
     for (auto* child : node->mChildrens) {
         populateGlobalMeshesTransformationBuffer(app, child, buffer, meshes, animation);
+    }
+}
+
+void populateGlobalMeshesTransformationBufferForAnim(Application* app, Node* node, std::vector<glm::mat4>& buffer,
+                                                     std::unordered_map<int, Mesh>& meshes,
+                                                     const std::unordered_map<std::string, glm::mat4>& animation) {
+    if (node == nullptr) {
+        return;
+    }
+
+    for (auto idx : node->mMeshIndices) {
+        glm::mat4 anim{1.0};
+        if (animation.contains(node->mName)) {
+            anim = animation.at(node->mName);
+        }
+        buffer[idx] = anim;
+    }
+    for (auto* child : node->mChildrens) {
+        populateGlobalMeshesTransformationBufferForAnim(app, child, buffer, meshes, animation);
     }
 }
 
@@ -236,14 +255,12 @@ void Model::updateAnimation(float dt) {
         for (const auto& [node_name, node] : mNodeNameMap) {
             shoulddo = true;
             const auto& animation_transform = anim->localTransformation.at(node_name);
-            anims[node_name] = node->mLocalTransform * animation_transform;
+            anims[node_name] = animation_transform;
         }
         if (shoulddo) {
-            populateGlobalMeshesTransformationBuffer(mApp, mRootNode, mGlobalMeshTransformationData, mFlattenMeshes,
-                                                     anims);
             auto& databuffer = mGlobalMeshTransformationData;
-
-            mGlobalMeshTransformationBuffer.queueWrite(0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
+            populateGlobalMeshesTransformationBufferForAnim(mApp, mRootNode, databuffer, mFlattenMeshes, anims);
+            mGlobalMeshTransformationBuffer.queueWrite(databuffer.data());
 
             mTransform.mDirty = true;
         }
@@ -284,20 +301,24 @@ glm::mat4 aiMatrix4x4ToGlm(const aiMatrix4x4& from) {
 // Modified processNode to pass parent transformation
 void Model::processNode(Application* app, aiNode* node, const aiScene* scene, const glm::mat4& parentTransform) {
     // Compute global transformation for this node
-    glm::mat4 nodeTransform = glm::mat4{1.0};  // AiToGlm(node->mTransformation);
+    // glm::mat4 nodeTransform =;
     // aiMatrix4x4ToGlm(node->mTransformation);
-    glm::mat4 globalTransform = parentTransform * nodeTransform;
+    glm::mat4 globalTransform = parentTransform * AiToGlm(node->mTransformation);
+
+    if (getName() == "house") {
+        std::cout << glm::to_string(globalTransform) << "\n";
+    }
 
     // Process meshes in this node
     for (uint32_t i = 0; i < node->mNumMeshes; i++) {
         unsigned int mid = node->mMeshes[i];
         aiMesh* mesh = scene->mMeshes[mid];
-        processMesh(app, mesh, scene, mid, globalTransform);
+        processMesh(app, mesh, scene, mid, glm::mat4{1.0});
     }
 
     // Recursively process child nodes
     for (uint32_t i = 0; i < node->mNumChildren; i++) {
-        processNode(app, node->mChildren[i], scene, nodeTransform);
+        processNode(app, node->mChildren[i], scene, glm::mat4{1.0});
     }
 }
 
@@ -314,7 +335,7 @@ void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, un
     {
         float opacity = 1.0f;
         material->Get(AI_MATKEY_OPACITY, opacity);
-        std::cout << ")))))))))))))))))))) Opacity for this mesh is " << opacity << std::endl;
+        // std::cout << ")))))))))))))))))))) Opacity for this mesh is " << opacity << std::endl;
     }
     std::map<size_t, std::vector<std::pair<size_t, float>>> vertex_weights;
     mFlattenMeshes[mMeshNumber] = {};
@@ -339,7 +360,7 @@ void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, un
     }
 
     // Compute normal transformation (inverse transpose for normals)
-    glm::mat4 normalTransform = glm::transpose(glm::inverse(globalTransform));
+    // glm::mat4 normalTransform = glm::transpose(glm::inverse(globalTransform));
     glm::mat3 normalMatrix = glm::mat3(glm::transpose(glm::inverse(globalTransform)));
 
     glm::mat4 yUpToZUp = glm::mat4(1.0f);
@@ -351,6 +372,7 @@ void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, un
 
         // Transform vertex position
         glm::vec4 pos(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z, 1.0f);
+
         pos = globalTransform * pos;
         glm::vec3 vector(pos.x, pos.y, pos.z);
         pos = yUpToZUp * pos;

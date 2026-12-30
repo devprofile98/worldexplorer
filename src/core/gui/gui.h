@@ -1,5 +1,6 @@
 
 #include "binding_group.h"
+#include "font.h"
 #include "glm/fwd.hpp"
 #include "gpu_buffer.h"
 #include "input_manager.h"
@@ -27,7 +28,10 @@ struct alignas(16) Item {
   glm::vec2 center; // in [-1, 1] is visible
   glm::vec4 color;  // in [-1, 1] is visible
   glm::vec4 radius;
-  uint32_t type; // 0 for box, 1 for circle
+  glm::vec4 uvRect{0.0f};
+  uint8_t type; // 0 for box, 1 for circle
+  uint8_t textureId = 0xFF;
+  uint16_t pad;
 };
 
 struct GUINode; // forward declaration
@@ -149,6 +153,12 @@ struct RectState {};
 
 struct ButtonState {
   std::string text;
+  std::string fontFamily;
+  int size;
+};
+
+struct TextState {
+  char c;
 };
 
 struct SliderState {
@@ -161,11 +171,11 @@ struct GUINode {
       std::function<void(const Click &, GUINode &self, void *userData)>;
   using onHoverCallback = std::function<void(bool enter, const Move &,
                                              GUINode &self, void *userData)>;
-  using StateType = std::variant<RectState, ButtonState, SliderState>;
-  GUINode(gui::Context *ctx, gui::IdxType pid, nodeId id, Item item,
-          StateType state, onClickCallback onClick = nullptr,
-          onHoverCallback onHover = nullptr);
-  Item item;
+  using StateType =
+      std::variant<RectState, ButtonState, SliderState, TextState>;
+  GUINode(gui::Context *ctx, gui::IdxType pid, nodeId id, StateType state,
+          onClickCallback onClick = nullptr, onHoverCallback onHover = nullptr);
+  // Item item;
   gui::Layout layout;
   onClickCallback onClick = nullptr;
   onHoverCallback onHover = nullptr;
@@ -182,6 +192,7 @@ struct GUINode {
 
   void handleEvent(GUINode &n, InputEvents &ev);
   void computeLayout(GUINode &n);
+  void onLayoutTick(GUINode &n);
 
   int top(void);
   int bottom(void);
@@ -202,7 +213,7 @@ Item circle(float radius, uint32_t center_x, uint32_t center_y,
             glm::vec4 color);
 
 void traverseBFS(GUINode &node, std::vector<Item> &out,
-                 std::vector<gui::IdxType> &drawOrder);
+                 std::vector<uint32_t> &drawOrder);
 
 struct GuiMouseMoveHandler : public MouseMoveListener, MouseButtonListener {
   void onMouseMove(MouseEvent event) override;
@@ -223,18 +234,24 @@ struct Context {
   IdxType CreateNode(IdxType parent, Item item,
                      GUINode::onClickCallback onClick = nullptr,
                      GUINode::onHoverCallback onHover = nullptr);
-  IdxType CreateButton(IdxType parent, Item item,
-                       const std::string &tetx = "Button",
+  IdxType CreateButton(IdxType parent, Item item, const std::string &text,
+                       const std::string fontFamily, int fontSize,
+                       const glm::vec4 &foregroundColor,
                        GUINode::onClickCallback onClick = nullptr,
                        GUINode::onHoverCallback onHover = nullptr);
+  // IdxType CreateText(IdxType parent, const std::string &text,
+  //                    const std::string fontFamily, int fontSize,
+  //                    const glm::vec4 &foregroundColor,
+  //                    GUINode::onClickCallback onClick = nullptr,
+  //                    GUINode::onHoverCallback onHover = nullptr);
   IdxType CreateSlider(IdxType parent, Item item, float min, float max,
                        float value, GUINode::onClickCallback onClick,
                        onValueChanged onValueChange);
   IdxType CreateRect();
-
+  FontManager fmanager;
   Buffer itemStorageBuffer;
-  std::vector<Item> itemCache = {};
-  std::vector<IdxType> drawOrderIdxs =
+  Buffer drawOrderIdxsBuffer;
+  std::vector<uint32_t> drawOrderIdxs =
       {}; // indices used to index the gpubuffer of Node:item, cheaper to
           // recompute the layouts
   std::unordered_map<gpuId, IdxType> propertiesUpdateQueue = {};
@@ -242,9 +259,13 @@ struct Context {
   bool isDirty = false;
   std::vector<IdxType> itemsHovered = {};
   Pool<GUINode> pool{200};
+  Pool<Item> itemPool{200};
   ShaderRuntimeParams runtimeParams = {};
 
 private:
+  IdxType setupNode(gui::IdxType pid, Item item, GUINode::StateType state,
+                    GUINode::onClickCallback onClick = nullptr,
+                    GUINode::onHoverCallback onHover = nullptr);
   RendererResource *resources = nullptr;
   Pipeline *mPipeline;
   BindingGroup mBindingGroup;

@@ -119,7 +119,8 @@ void Texture::writeBaseTexture(const std::filesystem::path& path, uint32_t exten
 
     mWidth = width;
     mHeight = height;
-    mChannelNum = channels;
+    // mChannelNum = channels;
+    mChannelNum = channels == 3 ? 4 : channels;
     size_t image_byte_size = (width * height * 4);
     mBufferData.reserve(extent);
     mBufferData.resize(extent);
@@ -160,7 +161,7 @@ Texture::Texture(WGPUDevice wgpuDevice, const std::filesystem::path& path, WGPUT
 
     mWidth = width;
     mHeight = height;
-    mChannelNum = channels;
+    mChannelNum = channels == 3 ? 4 : channels;
 
     mPath = path;
     mDescriptor = {};
@@ -205,7 +206,7 @@ Texture::Texture(WGPUDevice wgpuDevice, std::vector<std::filesystem::path> paths
 
     mWidth = width;
     mHeight = height;
-    mChannelNum = channels;
+    mChannelNum = channels == 3 ? 4 : channels;
 
     mDescriptor = {};
     mDescriptor.dimension = static_cast<WGPUTextureDimension>(TextureDimension::TEX_2D);
@@ -234,6 +235,8 @@ Texture::Texture(WGPUDevice wgpuDevice, std::vector<std::filesystem::path> paths
             std::cout << "failed to find file at " << path.string().c_str() << std::endl;
             mIsTextureAlive = false;
             return;
+        } else {
+            std::cout << "Loaded " << path.string() << " with " << channels << "\n";
         };
 
         size_t image_byte_size = (width * height * 4);
