@@ -3,6 +3,7 @@
 #include <webgpu/webgpu.h>
 
 #include <cstdint>
+#include <cstring>
 
 #include "application.h"
 #include "glm/fwd.hpp"
@@ -53,10 +54,10 @@ struct LoaderUserData {
         uint32_t originNum;
 };
 
-static void loaderCallback2(TextureLoader* loader, TextureLoader::LoadRequest* request) {
-    // Heavy work: read file + generate mipmaps on CPU
-    request->baseTexture->writeBaseTexture(request->path);
-}
+// static void loaderCallback2(TextureLoader* loader, TextureLoader::LoadRequest* request) {
+//     // Heavy work: read file + generate mipmaps on CPU
+//     request->baseTexture->writeBaseTexture(request->path);
+// }
 
 static void loaderCallback(TextureLoader*, TextureLoader::LoadRequest* request) {
     // load each side first
@@ -66,14 +67,18 @@ static void loaderCallback(TextureLoader*, TextureLoader::LoadRequest* request) 
 
     WGPUTexelCopyBufferLayout texture_data_layout = {};
     texture_data_layout.offset = 0;
-    texture_data_layout.bytesPerRow = width * 4;
+    texture_data_layout.bytesPerRow = width * channels;
     texture_data_layout.rowsPerImage = height;
 
     WGPUExtent3D _ = {static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1};
 
     if (channels == 3) {
-        auto buffer_data = Texture::expandToRGBA(pixel_data, height, width);
-        request->baseTexture->getBuffer(user_data->originNum) = std::move(buffer_data);
+        auto& dst = request->baseTexture->getBuffer(user_data->originNum);
+        dst.reserve(width * height * 4);
+        dst.resize(width * height * 4);
+        Texture::expandToRGBA(pixel_data, dst, height, width);
+        // std::memcpy(pixel_data, dst.data(), width * height * 4);
+        // request->baseTexture->getBuffer(user_data->originNum) = std::move(pixel_data);
         std::cout << "Loading texture " << request->path.c_str() << ' ' << channels << std::endl;
     } else {
         std::cout << "Skybox: No support for textures channel != 3 channels\n";

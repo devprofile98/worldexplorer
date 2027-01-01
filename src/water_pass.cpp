@@ -16,13 +16,18 @@ struct WaterModel : public IModel {
         WaterModel(Application* app) {
             mModel = new Model{};
 
-            mModel->load("water", app, RESOURCE_DIR "/waterplane.glb", app->getObjectBindGroupLayout())
+            mModel
+                ->load("water", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                       &app->mDefaultTextureBindingGroup, &app->mBindingGroup, RESOURCE_DIR "/waterplane.glb",
+                       app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{52.275, 56.360, -3.5})
                 .scale(glm::vec3{100.0, 100.0, 1.0});
-            mModel->uploadToGPU(app);
+            mModel->uploadToGPU();
             mModel->setTransparent(false);
 
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
         }
 
         Model* getModel() override { return mModel; }
@@ -163,7 +168,7 @@ void WaterReflectionPass::execute(WGPUCommandEncoder encoder) {
 
     {
         for (const auto& model : ModelRegistry::instance().getLoadedModel(ModelVisibility::Visibility_User)) {
-            model->draw(mApp, pass_encoder);
+            model->draw(pass_encoder);
         }
     }
 
@@ -246,7 +251,7 @@ void WaterRefractionPass::execute(WGPUCommandEncoder encoder) {
 
     {
         for (const auto& model : ModelRegistry::instance().getLoadedModel(ModelVisibility::Visibility_User)) {
-            model->draw(mApp, pass_encoder);
+            model->draw(pass_encoder);
         }
     }
     wgpuRenderPassEncoderEnd(pass_encoder);
@@ -467,7 +472,7 @@ void WaterPass::drawWater() {
             // 0,
             //                                   nullptr);
 
-            // mApp->mTerrainPass->terrain.draw(mApp, pass_encoder, mApp->mBindingData);
+            // mApp->mTerrainPass->terrain.draw(pass_encoder, mApp->mBindingData);
 
             wgpuRenderPassEncoderEnd(pass_encoder);
         });
@@ -516,7 +521,7 @@ void WaterPass::waterBlend() {
         wgpuRenderPassEncoderSetBindGroup(water_render_pass_encoder, 4, mWaterTextureBindGroup.getBindGroup(), 0,
                                           nullptr);
         if (!mWaterModel->isTransparent() == true) {
-            mWaterModel->draw(mApp, water_render_pass_encoder);
+            mWaterModel->draw(water_render_pass_encoder);
         }
     }
     // }

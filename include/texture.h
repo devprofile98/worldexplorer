@@ -33,15 +33,15 @@ class Texture {
     public:
         Texture(WGPUDevice wgpuDevice, uint32_t width, uint32_t height, uint8_t channels, TextureDimension dimension,
                 WGPUTextureUsage flags = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst,
-                WGPUTextureFormat textureFormat = WGPUTextureFormat_RGBA8Unorm, uint32_t extent = 1,
+                WGPUTextureFormat textureFormat = WGPUTextureFormat_Undefined, uint32_t extent = 1,
                 std::string textureLabel = "texture label");
 
         Texture(WGPUDevice wgpuDevice, const std::filesystem::path& path,
-                WGPUTextureFormat textureFormat = WGPUTextureFormat_RGBA8Unorm, uint32_t extent = 1,
+                WGPUTextureFormat textureFormat = WGPUTextureFormat_Undefined, uint32_t extent = 1,
                 size_t mipLevels = 0);
 
         Texture(WGPUDevice wgpuDevice, std::vector<std::filesystem::path> paths,
-                WGPUTextureFormat textureFormat = WGPUTextureFormat_RGBA8Unorm, uint32_t extent = 1);
+                WGPUTextureFormat textureFormat = WGPUTextureFormat_Undefined, uint32_t extent = 1);
         ~Texture();
 
         // Getter functions
@@ -81,7 +81,7 @@ class Texture {
         // Remove the texture from the VRAM
         void Destroy();
 
-        static std::vector<uint8_t> expandToRGBA(uint8_t* data, size_t height, size_t width);
+        static void expandToRGBA(uint8_t* src, std::vector<uint8_t>& dst, size_t height, size_t width);
 
         static std::shared_ptr<Texture> asyncLoadTexture(
             Registery<std::string, Texture>* registery, RendererResource& rc, std::string path,

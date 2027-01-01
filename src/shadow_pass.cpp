@@ -79,7 +79,6 @@ void ShadowPass::createRenderPass(WGPUTextureFormat textureFormat, size_t cascad
         auto desc = mShadowDepthTexture->getTextureDescriptor();
         mSubFrustums.push_back(
             new ShadowFrustum{mApp, mRenderTarget->getTextureView(),
-
                               mShadowDepthTexture->createView({.base = c,
                                                                .count = 1,
                                                                .baseMip = 0,

@@ -11,18 +11,21 @@ class Application;
 class TerrainModel : public Model {
     public:
         TerrainModel(Application* app);
-        Model& uploadToGPU(Application* app) override;
-        Model& load(std::string name, Application* app, const std::filesystem::path& path,
+        Model& uploadToGPU() override;
+        Model& load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                    Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                    BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                     WGPUBindGroupLayout layout) override;
 
-        void update(Application* app, float dt, float physicSimulating = true) override;
-        void getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh) override;
-        Pipeline* getPipeline(Application* app) override;
+        void update(float dt, float physicSimulating = true) override;
+        void getCustomBindGroup(WGPURenderPassEncoder encoder, Mesh& mesh) override;
+        // Pipeline* getPipeline(Application* app) override;
 
-        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
-        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
+        void drawGraph(WGPURenderPassEncoder encoder, Node* node);
+        void drawHirarchy(WGPURenderPassEncoder encoder) override;
 
         LineGroup wireFrame;
+        Application* mApp = nullptr;
 };
 
 #endif  // !WORLD_EXPLORER_CORE_RENDERERRESOURCE_H

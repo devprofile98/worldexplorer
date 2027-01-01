@@ -403,13 +403,14 @@ struct GizmoModel : public IModel {
             mModel = new Model{};
 
             mModel
-                ->load("gizmo", app,
+                ->load("gizmo", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                       &app->mDefaultTextureBindingGroup, &app->mBindingGroup,
                        app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "gizmo" / "newgiz" / "gizmo_up2.glb",
                        app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{-6.883, 3.048, -1.709})
                 .scale(glm::vec3{0.1f});
             mModel->rotate({-90.0f, 0.0, 0.0f}, 0.0f);
-            mModel->uploadToGPU(app);
+            mModel->uploadToGPU();
             mModel->mTransform.getLocalTransform();
             mModel->setTransparent(false);
 
@@ -423,7 +424,9 @@ struct GizmoModel : public IModel {
             mModel->mGlobalMeshTransformationBuffer.queueWrite(0, databuffer.data(),
                                                                sizeof(glm::mat4) * databuffer.size());
 
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
             std::cout << "Gizmo has " << mModel->mFlattenMeshes.size() << " Number of Meshes\n";
         }
 
@@ -443,13 +446,14 @@ struct GizmoModelY : public IModel {
             mModel = new Model{};
 
             mModel
-                ->load("gizmo_y", app,
+                ->load("gizmo_y", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                       &app->mDefaultTextureBindingGroup, &app->mBindingGroup,
                        app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "gizmo" / "newgiz" / "gizmo_y2.glb",
                        app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{-6.883, 3.048, -1.709})
                 .scale(glm::vec3{0.1f});
             mModel->rotate({90.0f, 0.0, 0.0f}, 0.0f);
-            mModel->uploadToGPU(app);
+            mModel->uploadToGPU();
             mModel->mTransform.getLocalTransform();
             mModel->setTransparent(false);
 
@@ -462,7 +466,9 @@ struct GizmoModelY : public IModel {
             auto& databuffer = mModel->mGlobalMeshTransformationData;
             wgpuQueueWriteBuffer(app->getRendererResource().queue, mModel->mGlobalMeshTransformationBuffer.getBuffer(),
                                  0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
         }
 
         Model* getModel() override { return mModel; }
@@ -562,13 +568,14 @@ struct GizmoModelX : public IModel {
             mModel = new Model{};
 
             mModel
-                ->load("gizmo_x", app,
+                ->load("gizmo_x", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                       &app->mDefaultTextureBindingGroup, &app->mBindingGroup,
                        app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "gizmo" / "newgiz" / "gizmo_x2.glb",
                        app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{-6.883, 3.048, -1.709})
                 .scale(glm::vec3{0.1f})
                 .rotate({0.0f, 0.0, 00.0f}, 0.0f);
-            mModel->uploadToGPU(app);
+            mModel->uploadToGPU();
             mModel->mTransform.getLocalTransform();
             mModel->setTransparent(false);
 
@@ -581,7 +588,9 @@ struct GizmoModelX : public IModel {
             auto& databuffer = mModel->mGlobalMeshTransformationData;
             wgpuQueueWriteBuffer(app->getRendererResource().queue, mModel->mGlobalMeshTransformationBuffer.getBuffer(),
                                  0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
         }
 
         Model* getModel() override { return mModel; }
@@ -599,13 +608,14 @@ struct GizmoModelCenter : public IModel {
             mModel = new Model{};
 
             mModel
-                ->load("gizmo_center", app,
+                ->load("gizmo_center", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                       &app->mDefaultTextureBindingGroup, &app->mBindingGroup,
                        app->getBinaryPathAbsolute() / ".." / RESOURCE_DIR / "gizmo" / "newgiz" / "gizmo_center.glb",
                        app->getObjectBindGroupLayout())
                 .moveTo(glm::vec3{-6.883, 3.048, -1.709})
                 .scale(glm::vec3{0.01f})
                 .rotate({0.0f, 90.0, 0.0f}, 0.0f);
-            mModel->uploadToGPU(app);
+            mModel->uploadToGPU();
             mModel->mTransform.getLocalTransform();
             mModel->setTransparent(false);
 
@@ -619,7 +629,9 @@ struct GizmoModelCenter : public IModel {
             wgpuQueueWriteBuffer(app->getRendererResource().queue, mModel->mGlobalMeshTransformationBuffer.getBuffer(),
                                  0, databuffer.data(), sizeof(glm::mat4) * databuffer.size());
 
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
         }
 
         Model* getModel() override { return mModel; }

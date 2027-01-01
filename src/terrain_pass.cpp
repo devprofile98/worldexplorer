@@ -102,9 +102,9 @@ void ViewPort3DPass::execute(WGPUCommandEncoder encoder) {
     wgpuRenderPassEncoderSetStencilReference(pass_encoder, stencilRefValue);
 
     for (const auto& model : ModelRegistry::instance().getLoadedModel(ModelVisibility::Visibility_Editor)) {
-        model->update(mApp, 0.0, false);
+        model->update(0.0, false);
         wgpuRenderPassEncoderSetPipeline(pass_encoder, getPipeline()->getPipeline());
-        model->drawHirarchy(mApp, pass_encoder);
+        model->drawHirarchy(pass_encoder);
     }
 
     wgpuRenderPassEncoderEnd(pass_encoder);

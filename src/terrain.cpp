@@ -118,66 +118,64 @@ void createCustomShaderMaterial(Application* mApp, WGPUTextureFormat textureForm
     custom_shader->createPipeline(resource);
 }
 
-Pipeline* TerrainModel::getPipeline(Application* app) {
-    (void)app;
-    return custom_shader;
-}
+// Pipeline* TerrainModel::getPipeline(Application* app) {
+//     (void)app;
+//     return custom_shader;
+// }
 
 TerrainModel::TerrainModel(Application* app) : Model(CoordinateSystem::Z_UP) {
     BaseModel::mName = "terrain";
     BaseModel::setType(ModelTypes::CODE);
     mApp = app;
+    mRc = &app->getRendererResource();
 }
 
-Model& TerrainModel::uploadToGPU(Application* app) {
+Model& TerrainModel::uploadToGPU() {
     for (auto& [_mat_id, mesh] : mFlattenMeshes) {
         mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
             .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
-        // wgpuQueueWriteBuffer(app->getRendererResource().queue, mesh.mVertexBuffer.getBuffer(), 0,
-        //                      mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
 
         mesh.mIndexBuffer.setLabel("index buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
             .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
-        // wgpuQueueWriteBuffer(app->getRendererResource().queue, mesh.mIndexBuffer.getBuffer(), 0,
-        // mesh.mIndexData.data(),
-        //                      mesh.mIndexData.size() * sizeof(uint32_t));
     }
 
     mRootNode = new Node{"terrain", glm::mat4{1.0}, nullptr, {}, {0}};
     return *this;
 };
 
-void TerrainModel::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
-    internalDraw(app, encoder, node);
+void TerrainModel::drawGraph(WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(encoder, node);
 
     for (auto* child : node->mChildrens) {
-        drawGraph(app, encoder, child);
+        drawGraph(encoder, child);
     }
 }
 
-void TerrainModel::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) {
-    TerrainModel::drawGraph(app, encoder, mRootNode);
-}
+void TerrainModel::drawHirarchy(WGPURenderPassEncoder encoder) { TerrainModel::drawGraph(encoder, mRootNode); }
 
-Model& TerrainModel::load(std::string name, Application* app, const std::filesystem::path& path,
+Model& TerrainModel::load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                          Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                          BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                           WGPUBindGroupLayout layout) {
-    Drawable::configure(app);
+    mRc = rc;
+    mDefaultPipeline = defaultPipeline;
+    Drawable::configure(mRc);
 
-    SoundClip wind = SoundClip{mApp->getAudioEngine(), "wind"};
-    wind.playSoundAmbient().loop(true);
+    // SoundClip wind = SoundClip{mApp->getAudioEngine(), "wind"};
+    // wind.playSoundAmbient().loop(true);
 
     mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
         .setSize(sizeof(glm::mat4))
         .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
-        .create(&app->getRendererResource());
+        .create(mRc);
 
     mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
     auto& databuffer = mGlobalMeshTransformationData;
@@ -201,37 +199,33 @@ Model& TerrainModel::load(std::string name, Application* app, const std::filesys
     wireFrame = app->mLineEngine->create(mesh_wireframe_lines, mTransform.mTransformMatrix, glm::vec3{1.0, 0.0, 0.0});
 #endif
 
-    createCustomShaderMaterial(app, WGPUTextureFormat_BGRA8UnormSrgb);
+    createCustomShaderMaterial(mApp, WGPUTextureFormat_BGRA8UnormSrgb);
 
     return *this;
 }
 
-void TerrainModel::update(Application* app, float dt, float physicSimulating) {
+void TerrainModel::update(float dt, float physicSimulating) {
     if (mTransform.mDirty) {
 #ifdef WIREFRAME_ENABLED
         wireFrame.updateTransformation(mTransform.mTransformMatrix);
 #endif
         Drawable::getUniformBuffer().queueWrite(0, &mTransform.mObjectInfo, sizeof(ObjectInfo));
-        // wgpuQueueWriteBuffer(app->getRendererResource().queue, Drawable::getUniformBuffer().getBuffer(), 0,
-        //                      &mTransform.mObjectInfo, sizeof(ObjectInfo));
+
         for (auto& [id, mesh] : mFlattenMeshes) {
             mesh.mMaterialBuffer.queueWrite(0, &mesh.mMaterial, sizeof(ShaderMaterial));
-            // wgpuQueueWriteBuffer(app->getRendererResource().queue, mesh.mMaterialBuffer.getBuffer(), 0,
-            // &mesh.mMaterial,
-            //                      sizeof(ShaderMaterial));
         }
         mTransform.mDirty = false;
     }
 }
 
-void TerrainModel::getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh) {
-    wgpuRenderPassEncoderSetBindGroup(encoder, 0, app->getBindingGroup().getBindGroup(), 0, nullptr);
+void TerrainModel::getCustomBindGroup(WGPURenderPassEncoder encoder, Mesh& mesh) {
+    wgpuRenderPassEncoderSetBindGroup(encoder, 0, mRendererGeneralInfoBindGroup->getBindGroup(), 0, nullptr);
 
     wgpuRenderPassEncoderSetBindGroup(encoder, 1, getObjectInfoBindGroup(), 0, nullptr);
     wgpuRenderPassEncoderSetBindGroup(
         encoder, 2,
-        mesh.mTextureBindGroup == nullptr ? app->mDefaultTextureBindingGroup.getBindGroup() : mesh.mTextureBindGroup, 0,
-        nullptr);
+        mesh.mTextureBindGroup == nullptr ? mRendererDefaultTextureBindGroup->getBindGroup() : mesh.mTextureBindGroup,
+        0, nullptr);
 
     wgpuRenderPassEncoderSetBindGroup(encoder, 6, custom_bindgroup.getBindGroup(), 0, nullptr);
 }
@@ -240,9 +234,12 @@ struct TTerrain : public IModel {
         TTerrain(Application* app) {
             mModel = new TerrainModel{app};
             std::cout << glm::to_string(mModel->mTransform.mTransformMatrix) << std::endl;
-            mModel->load("terrain", app, "", nullptr);
-            mModel->uploadToGPU(app);
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->load("terrain", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                         &app->mDefaultTextureBindingGroup, &app->mBindingGroup, "", nullptr);
+            mModel->uploadToGPU();
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
         }
 
         Model* getModel() { return mModel; }

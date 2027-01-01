@@ -29,6 +29,7 @@
 #include "glm/ext/matrix_common.hpp"
 #include "glm/gtc/quaternion.hpp"
 #include "glm/matrix.hpp"
+#include "gpu_buffer.h"
 #include "instance.h"
 #include "mesh.h"
 #include "physics.h"
@@ -67,26 +68,20 @@ extern std::pair<LineGroup*, LineGroup*> getbonelinegroup();  // { return {boneD
 
 Drawable::Drawable() {}
 
-void Drawable::configure(Application* app) {
+void Drawable::configure(RendererResource* rc) {
     mUniformBuffer.setLabel("Uniform buffer for object info")
         .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform)
         .setSize(sizeof(ObjectInfo))
         .setMappedAtCraetion()
-        .create(&app->getRendererResource());
+        .create(rc);
 }
 
 Transformable& Transformable::moveTo(const glm::vec3&) { return *this; }
 Transformable& Transformable::rotate(const glm::vec3&) { return *this; }
 
-void Drawable::draw(Application* app, WGPURenderPassEncoder encoder) {
-    (void)app;
-    (void)encoder;
-}
+void Drawable::draw(WGPURenderPassEncoder encoder) { (void)encoder; }
 
-void Drawable::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) {
-    (void)app;
-    (void)encoder;
-}
+void Drawable::drawHirarchy(WGPURenderPassEncoder encoder) { (void)encoder; }
 
 Node* Node::buildNodeTree(aiNode* ainode, Node* parent, std::unordered_map<std::string, Node*>& nodemap) {
     Node* node = new Node{};
@@ -108,7 +103,7 @@ Node* Node::buildNodeTree(aiNode* ainode, Node* parent, std::unordered_map<std::
     return node;
 }
 
-void populateGlobalMeshesTransformationBuffer(Application* app, Node* node, std::vector<glm::mat4>& buffer,
+void populateGlobalMeshesTransformationBuffer(Node* node, std::vector<glm::mat4>& buffer,
                                               std::unordered_map<int, Mesh>& meshes,
                                               const std::unordered_map<std::string, glm::mat4>& animation) {
     if (node == nullptr) {
@@ -123,11 +118,11 @@ void populateGlobalMeshesTransformationBuffer(Application* app, Node* node, std:
         buffer[idx] = node->getGlobalTransform() * anim;
     }
     for (auto* child : node->mChildrens) {
-        populateGlobalMeshesTransformationBuffer(app, child, buffer, meshes, animation);
+        populateGlobalMeshesTransformationBuffer(child, buffer, meshes, animation);
     }
 }
 
-void populateGlobalMeshesTransformationBufferForAnim(Application* app, Node* node, std::vector<glm::mat4>& buffer,
+void populateGlobalMeshesTransformationBufferForAnim(Node* node, std::vector<glm::mat4>& buffer,
                                                      std::unordered_map<int, Mesh>& meshes,
                                                      const std::unordered_map<std::string, glm::mat4>& animation) {
     if (node == nullptr) {
@@ -142,7 +137,7 @@ void populateGlobalMeshesTransformationBufferForAnim(Application* app, Node* nod
         buffer[idx] = anim;
     }
     for (auto* child : node->mChildrens) {
-        populateGlobalMeshesTransformationBufferForAnim(app, child, buffer, meshes, animation);
+        populateGlobalMeshesTransformationBufferForAnim(child, buffer, meshes, animation);
     }
 }
 
@@ -259,7 +254,7 @@ void Model::updateAnimation(float dt) {
         }
         if (shoulddo) {
             auto& databuffer = mGlobalMeshTransformationData;
-            populateGlobalMeshesTransformationBufferForAnim(mApp, mRootNode, databuffer, mFlattenMeshes, anims);
+            populateGlobalMeshesTransformationBufferForAnim(mRootNode, databuffer, mFlattenMeshes, anims);
             mGlobalMeshTransformationBuffer.queueWrite(databuffer.data());
 
             mTransform.mDirty = true;
@@ -299,7 +294,8 @@ glm::mat4 aiMatrix4x4ToGlm(const aiMatrix4x4& from) {
     return to;
 }
 // Modified processNode to pass parent transformation
-void Model::processNode(Application* app, aiNode* node, const aiScene* scene, const glm::mat4& parentTransform) {
+void Model::processNode(Registery<std::string, Texture>* textureReg, aiNode* node, const aiScene* scene,
+                        const glm::mat4& parentTransform) {
     // Compute global transformation for this node
     // glm::mat4 nodeTransform =;
     // aiMatrix4x4ToGlm(node->mTransformation);
@@ -313,12 +309,12 @@ void Model::processNode(Application* app, aiNode* node, const aiScene* scene, co
     for (uint32_t i = 0; i < node->mNumMeshes; i++) {
         unsigned int mid = node->mMeshes[i];
         aiMesh* mesh = scene->mMeshes[mid];
-        processMesh(app, mesh, scene, mid, glm::mat4{1.0});
+        processMesh(textureReg, mesh, scene, mid, glm::mat4{1.0});
     }
 
     // Recursively process child nodes
     for (uint32_t i = 0; i < node->mNumChildren; i++) {
-        processNode(app, node->mChildren[i], scene, glm::mat4{1.0});
+        processNode(textureReg, node->mChildren[i], scene, glm::mat4{1.0});
     }
 }
 
@@ -329,8 +325,8 @@ void loaderCallback(TextureLoader::LoadRequest* request) {
     request->promise.set_value(request->baseTexture);
 }
 
-void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, unsigned int meshId,
-                        const glm::mat4& globalTransform) {
+void Model::processMesh(Registery<std::string, Texture>* textureReg, aiMesh* mesh, const aiScene* scene,
+                        unsigned int meshId, const glm::mat4& globalTransform) {
     aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
     {
         float opacity = 1.0f;
@@ -471,7 +467,7 @@ void Model::processMesh(Application* app, aiMesh* mesh, const aiScene* scene, un
             }
 
             auto texture = Texture::asyncLoadTexture(
-                app->mTextureRegistery, app->getRendererResource(), texture_path, "",
+                textureReg, *mRc, texture_path, "",
                 [](std::shared_ptr<Texture> texture, void* arg) {
                     reinterpret_cast<Mesh*>(arg)->isTransparent = texture->isTransparent();
                 },
@@ -511,13 +507,19 @@ std::unique_ptr<ImportNode> computeImportNodes(const aiNode* node) {
     return imp;
 }
 
-Model& Model::load(std::string name, Application* app, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
+Model& Model::load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                   Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                   BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
     // load model from disk
     (void)layout;
     mName = name;
-    mApp = app;
+    mRc = rc;
+    mDefaultPipeline = defaultPipeline;
+    mRendererDefaultTextureBindGroup = defaultTextureBindGroup;
+    mRendererGeneralInfoBindGroup = GeneralInfoBindgroup;
 
-    Drawable::configure(app);
+    // app: resources
+    Drawable::configure(rc);
 
     std::string warn;
     std::string err;
@@ -537,14 +539,15 @@ Model& Model::load(std::string name, Application* app, const std::filesystem::pa
 
     mRootNode = Node::buildNodeTree(scene->mRootNode, nullptr, mNodeNameMap);
 
-    processNode(app, scene->mRootNode, scene, glm::mat4{1.0});
+    // app: texture registery and resource
+    processNode(textureReg, scene->mRootNode, scene, glm::mat4{1.0});
 
     mHasAnimation = scene->HasAnimations();
     mScene = computeImportNodes(scene->mRootNode).release();
 
     mGlobalMeshTransformationData.reserve(mFlattenMeshes.size());
     mGlobalMeshTransformationData.resize(mFlattenMeshes.size());
-    populateGlobalMeshesTransformationBuffer(app, mRootNode, mGlobalMeshTransformationData, mFlattenMeshes, {});
+    populateGlobalMeshesTransformationBuffer(mRootNode, mGlobalMeshTransformationData, mFlattenMeshes, {});
 
     return *this;
 }
@@ -606,14 +609,14 @@ BaseModel& BaseModel::moveTo(const glm::vec3& moveVec) {
 void BaseModel::setPosition(const glm::vec3& m) { moveTo(m); }
 glm::vec3 BaseModel::getPosition() { return mTransform.getPosition(); }
 
-Model& Model::uploadToGPU(Application* app) {
+Model& Model::uploadToGPU() {
     for (auto& [_mat_id, mesh] : mFlattenMeshes) {
         // std::cout << getName() << " mesh has " << mesh.mVertexData.size() << '\n';
         mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
             .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
 
         mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
 
@@ -621,7 +624,7 @@ Model& Model::uploadToGPU(Application* app) {
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
             .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
     }
     // }
@@ -647,7 +650,9 @@ void BaseModel::selected(bool selected) {
 }
 bool BaseModel::isSelected() const { return mTransform.mObjectInfo.isSelected; }
 
-void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> bindingData) {
+void Model::createSomeBinding(Buffer* defaultBoneBuffer, WGPUBindGroupLayout* rendererBGLayouts,
+                              Texture* defaultDiffuse, Texture* defaultMetallic, Texture* defaultNormal,
+                              std::vector<WGPUBindGroupEntry> bindingData) {
     // release the old bindgroup, if any
     if (mObjectInfoBindGroup != nullptr) {
         wgpuBindGroupRelease(mObjectInfoBindGroup);
@@ -661,8 +666,8 @@ void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> 
     mBindGroupEntry[0].size = sizeof(ObjectInfo);
 
     mBindGroupEntry[1].nextInChain = nullptr;
-    mBindGroupEntry[1].buffer = mTransform.mObjectInfo.isAnimated ? mSkiningTransformationBuffer.getBuffer()
-                                                                  : app->mDefaultBoneFinalTransformData.getBuffer();
+    mBindGroupEntry[1].buffer =
+        mTransform.mObjectInfo.isAnimated ? mSkiningTransformationBuffer.getBuffer() : defaultBoneBuffer->getBuffer();
     mBindGroupEntry[1].binding = 1;
     mBindGroupEntry[1].offset = 0;
     mBindGroupEntry[1].size = 100 * sizeof(glm::mat4);
@@ -682,9 +687,9 @@ void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> 
     mTrasBindGroupDesc.entries = mBindGroupEntry.data();
     mTrasBindGroupDesc.entryCount = 3;
     mTrasBindGroupDesc.label = WGPUStringView{"translation bind group", WGPU_STRLEN};
-    mTrasBindGroupDesc.layout = app->mBindGroupLayouts[1];
+    mTrasBindGroupDesc.layout = rendererBGLayouts[1];
 
-    mObjectInfoBindGroup = wgpuDeviceCreateBindGroup(app->getRendererResource().device, &mTrasBindGroupDesc);
+    mObjectInfoBindGroup = wgpuDeviceCreateBindGroup(mRc->device, &mTrasBindGroupDesc);
 
     for (auto& [mat_id, mesh] : mFlattenMeshes) {
         mesh.binding_data = bindingData;
@@ -696,35 +701,35 @@ void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> 
         mesh.binding_data[0].nextInChain = nullptr;
         mesh.binding_data[0].binding = 0;
         mesh.binding_data[0].textureView =
-            diffuse_texture_valid ? mesh.mTexture->getTextureView() : app->mDefaultDiffuse->getTextureView();
+            diffuse_texture_valid ? mesh.mTexture->getTextureView() : defaultDiffuse->getTextureView();
         mesh.mMaterial.setFlag(MaterialProps::HasDiffuseMap, diffuse_texture_valid);
 
         auto specular_map_valid = mesh.mSpecularTexture != nullptr && mesh.mSpecularTexture->isValid();
         mesh.binding_data[1].nextInChain = nullptr;
         mesh.binding_data[1].binding = 1;
-        mesh.binding_data[1].textureView = specular_map_valid ? mesh.mSpecularTexture->getTextureView()
-                                                              : app->mDefaultMetallicRoughness->getTextureView();
+        mesh.binding_data[1].textureView =
+            specular_map_valid ? mesh.mSpecularTexture->getTextureView() : defaultMetallic->getTextureView();
         mesh.mMaterial.setFlag(MaterialProps::HasRoughnessMap, specular_map_valid);
 
         auto normal_map_valid = mesh.mNormalMapTexture != nullptr && mesh.mNormalMapTexture->isValid();
         mesh.binding_data[2].nextInChain = nullptr;
         mesh.binding_data[2].binding = 2;
         mesh.binding_data[2].textureView =
-            normal_map_valid ? mesh.mNormalMapTexture->getTextureView() : app->mDefaultNormalMap->getTextureView();
+            normal_map_valid ? mesh.mNormalMapTexture->getTextureView() : defaultNormal->getTextureView();
         mesh.mMaterial.setFlag(MaterialProps::HasNormalMap, normal_map_valid);
 
-        auto& desc = app->mDefaultTextureBindingGroup.getDescriptor();
+        auto& desc = mRendererDefaultTextureBindGroup->getDescriptor();
         desc.entries = mesh.binding_data.data();
         desc.entryCount = mesh.binding_data.size();
-        mesh.mTextureBindGroup = wgpuDeviceCreateBindGroup(app->getRendererResource().device, &desc);
+        mesh.mTextureBindGroup = wgpuDeviceCreateBindGroup(mRc->device, &desc);
 
         // Also create and initialize material buffer
         mesh.mMaterialBuffer.setLabel("")
             .setSize(sizeof(ShaderMaterial))
             .setUsage(WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst)
             .setMappedAtCraetion(false)
-            .create(&mApp->getRendererResource());
-        mesh.mMaterialBuffer.queueWrite(0, &mesh.mMaterial, sizeof(ShaderMaterial));
+            .create(mRc);
+        mesh.mMaterialBuffer.queueWrite(&mesh.mMaterial);
 
         std::array<WGPUBindGroupEntry, 3> material_bg_entries = {};
         material_bg_entries[0].nextInChain = nullptr;
@@ -738,8 +743,8 @@ void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> 
             .setSize(sizeof(uint32_t))
             .setUsage(WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst)
             .setMappedAtCraetion(false)
-            .create(&mApp->getRendererResource());
-        mesh.mMeshMapIdx.queueWrite(0, &mesh.meshId, sizeof(uint32_t));
+            .create(mRc);
+        mesh.mMeshMapIdx.queueWrite(&mesh.meshId);
 
         material_bg_entries[1].nextInChain = nullptr;
         material_bg_entries[1].buffer = mesh.mMeshMapIdx.getBuffer();
@@ -751,8 +756,8 @@ void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> 
             .setSize(sizeof(WindParams))
             .setUsage(WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst)
             .setMappedAtCraetion(false)
-            .create(&mApp->getRendererResource());
-        mesh.mWindBuffer.queueWrite(0, &mesh.mWindParams, sizeof(WindParams));
+            .create(mRc);
+        mesh.mWindBuffer.queueWrite(&mesh.mWindParams);
 
         material_bg_entries[2].nextInChain = nullptr;
         material_bg_entries[2].buffer = mesh.mWindBuffer.getBuffer();
@@ -765,9 +770,9 @@ void Model::createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> 
         mat_desc.entries = material_bg_entries.data();
         mat_desc.entryCount = 3;
         mat_desc.label = WGPUStringView{"mesh material bind group", WGPU_STRLEN};
-        mat_desc.layout = app->mBindGroupLayouts[6];
+        mat_desc.layout = rendererBGLayouts[6];
 
-        mesh.mMaterialBindGroup = wgpuDeviceCreateBindGroup(app->getRendererResource().device, &mat_desc);
+        mesh.mMaterialBindGroup = wgpuDeviceCreateBindGroup(mRc->device, &mat_desc);
     }
 }
 
@@ -795,9 +800,7 @@ void Model::updateSocketTransformation(std::unordered_map<Model*, bool>& calcula
     }
 }
 
-void Model::update(Application* app, float dt, float physicSimulating) {
-    (void)app;
-
+void Model::update(float dt, float physicSimulating) {
     updateAnimation(dt);
 
     if (mHasAnimation && anim->getActiveAction() && anim->getActiveAction()->hasSkining) {
@@ -864,7 +867,7 @@ void Model::update(Application* app, float dt, float physicSimulating) {
     }
 }
 
-void Model::internalDraw(Application* app, WGPURenderPassEncoder encoder, Node* node) {
+void Model::internalDraw(WGPURenderPassEncoder encoder, Node* node) {
     if (!getVisible()) {
         return;
     }
@@ -882,7 +885,7 @@ void Model::internalDraw(Application* app, WGPURenderPassEncoder encoder, Node* 
         wgpuRenderPassEncoderSetIndexBuffer(encoder, mesh.mIndexBuffer.getBuffer(), WGPUIndexFormat_Uint32, 0,
                                             wgpuBufferGetSize(mesh.mIndexBuffer.getBuffer()));
 
-        getCustomBindGroup(app, encoder, mesh);
+        getCustomBindGroup(encoder, mesh);
         if (this->instance != nullptr) {
             wgpuRenderPassEncoderDrawIndexed(encoder, mesh.mIndexData.size(), instance->getInstanceCount(), 0, 0, 0);
         } else {
@@ -891,25 +894,25 @@ void Model::internalDraw(Application* app, WGPURenderPassEncoder encoder, Node* 
     }
 }
 
-void Model::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
+void Model::drawGraph(WGPURenderPassEncoder encoder, Node* node) {
     if (node == nullptr) {
         return;
     }
 
     // Draw the node itself
-    internalDraw(app, encoder, node);
+    internalDraw(encoder, node);
 
     // Draw its childs
     for (auto* child : node->mChildrens) {
         // Drawing functionality
-        drawGraph(app, encoder, child);
+        drawGraph(encoder, child);
     }
 }
 
-void Model::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) { drawGraph(app, encoder, mRootNode); }
+void Model::drawHirarchy(WGPURenderPassEncoder encoder) { drawGraph(encoder, mRootNode); }
 
-void Model::draw(Application* app, WGPURenderPassEncoder encoder) {
-    WGPUBindGroup active_bind_group = nullptr;
+void Model::draw(WGPURenderPassEncoder encoder) {
+    // WGPUBindGroup active_bind_group = nullptr;
     if (!getVisible()) {
         return;
     }
@@ -918,18 +921,18 @@ void Model::draw(Application* app, WGPURenderPassEncoder encoder) {
         if (!mesh.getVisible()) {
             continue;
         }
-        active_bind_group = app->getBindingGroup().getBindGroup();
+        // active_bind_group = app->getBindingGroup().getBindGroup();
 
         wgpuRenderPassEncoderSetVertexBuffer(encoder, 0, mesh.mVertexBuffer.getBuffer(), 0,
                                              wgpuBufferGetSize(mesh.mVertexBuffer.getBuffer()));
         wgpuRenderPassEncoderSetIndexBuffer(encoder, mesh.mIndexBuffer.getBuffer(), WGPUIndexFormat_Uint32, 0,
                                             wgpuBufferGetSize(mesh.mIndexBuffer.getBuffer()));
-        wgpuRenderPassEncoderSetBindGroup(encoder, 0, active_bind_group, 0, nullptr);
+        wgpuRenderPassEncoderSetBindGroup(encoder, 0, mRendererGeneralInfoBindGroup->getBindGroup(), 0, nullptr);
 
         wgpuRenderPassEncoderSetBindGroup(encoder, 1, mObjectInfoBindGroup, 0, nullptr);
         wgpuRenderPassEncoderSetBindGroup(encoder, 2,
                                           mesh.mTextureBindGroup == nullptr
-                                              ? app->mDefaultTextureBindingGroup.getBindGroup()
+                                              ? mRendererDefaultTextureBindGroup->getBindGroup()
                                               : mesh.mTextureBindGroup,
                                           0, nullptr);
 
@@ -943,6 +946,7 @@ void Model::draw(Application* app, WGPURenderPassEncoder encoder) {
 }
 
 #ifdef DEVELOPMENT_BUILD
+/*
 void Model::userInterface() {
     ImGuiIO& io = ImGui::GetIO();
 
@@ -1155,19 +1159,25 @@ void Model::userInterface() {
                 mesh.mTexture = diff_tex;
                 mesh.isTransparent = diff_tex->isTransparent();
                 setTransparent(diff_tex->isTransparent());
-                createSomeBinding(mApp, mApp->getDefaultTextureBindingData());
+                createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                  app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                  mApp->getDefaultTextureBindingData());
             }
             if (norm_tex != nullptr) {
                 mesh.mNormalMapTexture = norm_tex;
                 mesh.isTransparent = norm_tex->isTransparent();
                 setTransparent(norm_tex->isTransparent());
-                createSomeBinding(mApp, mApp->getDefaultTextureBindingData());
+                createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                  app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap, ,
+                                  mApp->getDefaultTextureBindingData());
             }
             if (spec_tex != nullptr) {
                 mesh.mSpecularTexture = spec_tex;
                 mesh.isTransparent = spec_tex->isTransparent();
                 setTransparent(spec_tex->isTransparent());
-                createSomeBinding(mApp, mApp->getDefaultTextureBindingData());
+                createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                  app->mDefaultDiffuse, app->mDefaultMetallicRoughness,
+                                  mApp->getDefaultTextureBindingData());
             }
 
             ImGui::PopID();
@@ -1535,6 +1545,7 @@ void Model::userInterface() {
         }
     }
 }
+*/
 #endif  // DEVELOPMENT_BUILD
 
 BaseModel& BaseModel::scale(const glm::vec3& s) {
@@ -1563,31 +1574,30 @@ BaseModel& BaseModel::rotate(const glm::quat& rot) {
     return *this;
 }
 
-void BaseModel::getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh) {
-    (void)app;
+void BaseModel::getCustomBindGroup(WGPURenderPassEncoder encoder, Mesh& mesh) {
     (void)encoder;
     (void)mesh;
 }
-Pipeline* BaseModel::getPipeline(Application* app) {
-    (void)app;
-    return nullptr;
-}
+// Pipeline* BaseModel::getPipeline(Application* app) {
+//     (void)app;
+//     return nullptr;
+// }
 
-void Model::getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh
+void Model::getCustomBindGroup(WGPURenderPassEncoder encoder, Mesh& mesh
 
 ) {
-    wgpuRenderPassEncoderSetBindGroup(encoder, 0, app->getBindingGroup().getBindGroup(), 0, nullptr);
+    wgpuRenderPassEncoderSetBindGroup(encoder, 0, mRendererGeneralInfoBindGroup->getBindGroup(), 0, nullptr);
 
     wgpuRenderPassEncoderSetBindGroup(encoder, 1, getObjectInfoBindGroup(), 0, nullptr);
     wgpuRenderPassEncoderSetBindGroup(
         encoder, 2,
-        mesh.mTextureBindGroup == nullptr ? app->mDefaultTextureBindingGroup.getBindGroup() : mesh.mTextureBindGroup, 0,
-        nullptr);
+        mesh.mTextureBindGroup == nullptr ? mRendererDefaultTextureBindGroup->getBindGroup() : mesh.mTextureBindGroup,
+        0, nullptr);
 
     wgpuRenderPassEncoderSetBindGroup(encoder, 6, mesh.mMaterialBindGroup, 0, nullptr);
 }
 
-Pipeline* Model::getPipeline(Application* app) { return app->getPipeline(); }
+// Pipeline* Model::getPipeline(Application* app) { return app->getPipeline(); }
 
 glm::vec3& Transform::getPosition() { return mPosition; }
 glm::vec3& Transform::getScale() { return mScale; }

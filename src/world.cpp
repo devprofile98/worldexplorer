@@ -356,11 +356,14 @@ struct BaseModelLoader : public IModel {
             glm::vec3 euler_radians = glm::radians(param.rotate);
             glm::quat qu = glm::normalize(glm::quat(euler_radians));
 
-            mModel->load(param.name, app, param.path, app->getObjectBindGroupLayout())
+            mModel
+                ->load(param.name, &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                       &app->mDefaultTextureBindingGroup, &app->mBindingGroup, param.path,
+                       app->getObjectBindGroupLayout())
                 .moveTo(param.translate)
                 .scale(param.scale)
                 .rotate(qu);
-            mModel->uploadToGPU(app);
+            mModel->uploadToGPU();
 
             mModel->mTransform.mObjectInfo.isAnimated = param.animated;
             if (param.animated) {
@@ -427,7 +430,9 @@ struct BaseModelLoader : public IModel {
                     .create(&app->getRendererResource());
             }
 
-            mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+            mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                      app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                      app->getDefaultTextureBindingData());
 
             if (mModel->mTransform.mObjectInfo.isAnimated) {
                 for (auto [name, action] : mModel->getAnimation()->actions) {

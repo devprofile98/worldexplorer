@@ -86,42 +86,48 @@ struct LineEngine {
 class Cube : public Model {
     public:
         Cube(Application* app);
-        Model& uploadToGPU(Application* app) override;
-        Model& load(std::string name, Application* app, const std::filesystem::path& path,
+        Model& uploadToGPU() override;
+        Model& load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                    Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                    BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                     WGPUBindGroupLayout layout) override;
 
-        void update(Application* app, float dt, float physicSimulating = true) override;
+        void update(float dt, float physicSimulating = true) override;
 
-        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
-        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
+        void drawGraph(WGPURenderPassEncoder encoder, Node* node);
+        void drawHirarchy(WGPURenderPassEncoder encoder) override;
         LineGroup wireFrame;
 };
 
 class Cylinder : public Model {
     public:
         Cylinder(Application* app);
-        Model& uploadToGPU(Application* app) override;
-        Model& load(std::string name, Application* app, const std::filesystem::path& path,
+        Model& uploadToGPU() override;
+        Model& load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                    Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                    BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                     WGPUBindGroupLayout layout) override;
 
-        void update(Application* app, float dt, float physicSimulating = true) override;
+        void update(float dt, float physicSimulating = true) override;
 
-        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
-        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
+        void drawGraph(WGPURenderPassEncoder encoder, Node* node);
+        void drawHirarchy(WGPURenderPassEncoder encoder) override;
         LineGroup wireFrame;
 };
 
 class Plane : public Model {
     public:
         Plane(Application* app);
-        Model& uploadToGPU(Application* app) override;
-        Model& load(std::string name, Application* app, const std::filesystem::path& path,
+        Model& uploadToGPU() override;
+        Model& load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                    Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                    BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                     WGPUBindGroupLayout layout) override;
 
-        void update(Application* app, float dt, float physicSimulating = true) override;
+        void update(float dt, float physicSimulating = true) override;
 
-        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
-        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
+        void drawGraph(WGPURenderPassEncoder encoder, Node* node);
+        void drawHirarchy(WGPURenderPassEncoder encoder) override;
         LineGroup wireFrame;
 };
 

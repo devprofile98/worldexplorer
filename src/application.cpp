@@ -829,7 +829,7 @@ void Application::mainLoop() {
             reinterpret_cast<BaseModel*>(model)->updateHirarchy();
 
             // Update physics and other systems like animations
-            model->update(this, delta_time, runPhysics);
+            model->update(delta_time, runPhysics);
         }
     }
 
@@ -1010,8 +1010,8 @@ void Application::mainLoop() {
                 }
             }
             for (const auto& model : opaques) {
-                wgpuRenderPassEncoderSetPipeline(encoder, model->getPipeline(this)->getPipeline());
-                model->drawHirarchy(this, encoder);
+                wgpuRenderPassEncoderSetPipeline(encoder, model->mDefaultPipeline->getPipeline());
+                model->drawHirarchy(encoder);
             }
 
             // sorting transparent models
@@ -1029,8 +1029,8 @@ void Application::mainLoop() {
 
             for (const auto& model : transparents) {
                 std::cout << "rendering transparent objects\n";
-                wgpuRenderPassEncoderSetPipeline(encoder, model->getPipeline(this)->getPipeline());
-                model->drawHirarchy(this, encoder);
+                wgpuRenderPassEncoderSetPipeline(encoder, model->mDefaultPipeline->getPipeline());
+                model->drawHirarchy(encoder);
             }
         }
 
@@ -1445,7 +1445,7 @@ void Application::updateGui(WGPURenderPassEncoder renderPass, double time) {
                             mSelectedModel->mFlattenMeshes.size());
 
 #ifdef DEVELOPMENT_BUILD
-                mSelectedModel->userInterface();
+                // mSelectedModel->userInterface();
 #endif  // DEVELOPMENT_BUILD
             }
             ImGui::EndTabItem();

@@ -64,13 +64,6 @@ void LineEngine::initialize(Application* app) {
     mApp = app;
     auto& resource = app->getRendererResource();
 
-    // mLineRenderingPass = new NewRenderPass{"Line Rendering render pass"};
-    // mLineRenderingPass->setColorAttachment(
-    //     {mApp->mCurrentTargetView, nullptr, WGPUColor{0.52, 0.80, 0.92, 1.0}, StoreOp::Store, LoadOp::Load});
-    // mLineRenderingPass->setDepthStencilAttachment(
-    //     {mApp->mDepthTextureView, StoreOp::Store, LoadOp::Load, false, StoreOp::Undefined, LoadOp::Undefined,
-    //     false});
-
     mLineRenderingPass = new NewRenderPass{
         .mName = "Line Rendering render pass",
         .mColorAttachment = {mApp->mCurrentTargetView, nullptr, Color::LightBlue,
@@ -140,7 +133,6 @@ void LineEngine::initialize(Application* app) {
         .create(&resource);
 
     mVertexBuffer.queueWrite(0, mLineInstance.data(), sizeof(mLineInstance));
-    // wgpuQueueWriteBuffer(resource.queue, mVertexBuffer.getBuffer(), 0, mLineInstance.data(), sizeof(mLineInstance));
 
     mCircleIndexData = generateCircleIndexBuffer();
     mCircleVertexData = generateCircleVertices();
@@ -152,8 +144,6 @@ void LineEngine::initialize(Application* app) {
         .create(&resource);
 
     mCircleVertexBuffer.queueWrite(0, mCircleVertexData.data(), mCircleVertexData.size() * sizeof(glm::vec3));
-    // wgpuQueueWriteBuffer(resource.queue, mCircleVertexBuffer.getBuffer(), 0, mCircleVertexData.data(),
-    //                      mCircleVertexData.size() * sizeof(glm::vec3));
 
     mCircleIndexBuffer.setSize(mCircleIndexData.size() * sizeof(uint16_t))
         .setLabel("Single Circle Index Buffer")
@@ -162,8 +152,6 @@ void LineEngine::initialize(Application* app) {
         .create(&resource);
 
     mCircleIndexBuffer.queueWrite(0, mCircleIndexData.data(), mCircleIndexData.size() * sizeof(uint16_t));
-    // wgpuQueueWriteBuffer(resource.queue, mCircleIndexBuffer.getBuffer(), 0, mCircleIndexData.data(),
-    //                      mCircleIndexData.size() * sizeof(uint16_t));
 
     mBindingData.push_back({});
     mBindingData.push_back({});
@@ -354,23 +342,23 @@ void LineEngine::updateLineColor(uint32_t id, const glm::vec3& color) {
 Cube::Cube(Application* app) : Model(CoordinateSystem::Z_UP) {
     BaseModel::mName = "cube22";
     BaseModel::setType(ModelTypes::CODE);
-    mApp = app;
+    mRc = &app->getRendererResource();
 }
 
-Model& Cube::uploadToGPU(Application* app) {
+Model& Cube::uploadToGPU() {
     for (auto& [_mat_id, mesh] : mFlattenMeshes) {
         mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
             .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
 
         mesh.mIndexBuffer.setLabel("index buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
             .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
     }
 
@@ -378,23 +366,27 @@ Model& Cube::uploadToGPU(Application* app) {
     return *this;
 };
 
-void Cube::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
-    internalDraw(app, encoder, node);
+void Cube::drawGraph(WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(encoder, node);
 
     for (auto* child : node->mChildrens) {
-        drawGraph(app, encoder, child);
+        drawGraph(encoder, child);
     }
 }
 
-void Cube::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) { Cube::drawGraph(app, encoder, mRootNode); }
+void Cube::drawHirarchy(WGPURenderPassEncoder encoder) { Cube::drawGraph(encoder, mRootNode); }
 
-Model& Cube::load(std::string name, Application* app, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
-    Drawable::configure(app);
+Model& Cube::load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                  Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                  BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
+    mRc = rc;
+    mDefaultPipeline = defaultPipeline;
+    Drawable::configure(mRc);
 
     mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
         .setSize(sizeof(glm::mat4))
         .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
-        .create(&app->getRendererResource());
+        .create(mRc);
 
     mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
     auto& databuffer = mGlobalMeshTransformationData;
@@ -464,11 +456,11 @@ Model& Cube::load(std::string name, Application* app, const std::filesystem::pat
     return *this;
 }
 
-void Cube::update(Application* app, float dt, float physicSimulating) {
+void Cube::update(float dt, float physicSimulating) {
 #ifdef WIREFRAME_ENABLED
     wireFrame.updateTransformation(mTransform.mTransformMatrix);
 #endif
-    Model::update(app, dt, physicSimulating);
+    Model::update(dt, physicSimulating);
     // if (mTransform.mDirty) {
     //     Drawable::getUniformBuffer().queueWrite(0, &mTransform.mObjectInfo, sizeof(ObjectInfo));
     //     for (auto& [id, mesh] : mFlattenMeshes) {
@@ -482,23 +474,23 @@ void Cube::update(Application* app, float dt, float physicSimulating) {
 Cylinder::Cylinder(Application* app) : Model(CoordinateSystem::Z_UP) {
     BaseModel::mName = "cylinder";
     BaseModel::setType(ModelTypes::CODE);
-    mApp = app;
+    mRc = &app->getRendererResource();
 }
 
-Model& Cylinder::uploadToGPU(Application* app) {
+Model& Cylinder::uploadToGPU() {
     for (auto& [_mat_id, mesh] : mFlattenMeshes) {
         mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
             .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
 
         mesh.mIndexBuffer.setLabel("index buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
             .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
     }
 
@@ -506,26 +498,28 @@ Model& Cylinder::uploadToGPU(Application* app) {
     return *this;
 };
 
-void Cylinder::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
-    internalDraw(app, encoder, node);
+void Cylinder::drawGraph(WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(encoder, node);
 
     for (auto* child : node->mChildrens) {
-        drawGraph(app, encoder, child);
+        drawGraph(encoder, child);
     }
 }
 
-void Cylinder::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) {
-    Cylinder::drawGraph(app, encoder, mRootNode);
-}
+void Cylinder::drawHirarchy(WGPURenderPassEncoder encoder) { Cylinder::drawGraph(encoder, mRootNode); }
 
-Model& Cylinder::load(std::string name, Application* app, const std::filesystem::path& path,
+Model& Cylinder::load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                      Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                      BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                       WGPUBindGroupLayout layout) {
-    Drawable::configure(app);
+    mRc = rc;
+    mDefaultPipeline = defaultPipeline;
+    Drawable::configure(mRc);
 
     mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
         .setSize(sizeof(glm::mat4))
         .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
-        .create(&app->getRendererResource());
+        .create(mRc);
 
     mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
     auto& databuffer = mGlobalMeshTransformationData;
@@ -533,15 +527,6 @@ Model& Cylinder::load(std::string name, Application* app, const std::filesystem:
 
     auto& mesh = mFlattenMeshes[0];
 
-    // glm::vec3 position;
-    // glm::vec3 normal;
-    // glm::vec3 color;
-    // glm::vec3 tangent;
-    // glm::vec3 biTangent;
-    // glm::vec2 uv;
-    // glm::ivec4 boneIds{0, 0, 0, 0};
-    // glm::vec4 weights{1.0, 0.0, 0.0, 0.0};
-    // 24 vertices (4 per face, 6 faces) to allow unique normals/UVs per face
     int steps = 32;
     float step_degree = 360.0f / steps;
 
@@ -639,33 +624,34 @@ Model& Cylinder::load(std::string name, Application* app, const std::filesystem:
     return *this;
 }
 
-void Cylinder::update(Application* app, float dt, float physicSimulating) {
+void Cylinder::update(float dt, float physicSimulating) {
 #ifdef WIREFRAME_ENABLED
     wireFrame.updateTransformation(mTransform.mTransformMatrix);
 #endif
-    Model::update(app, dt, physicSimulating);
+    Model::update(dt, physicSimulating);
 }
 
 Plane::Plane(Application* app) : Model(CoordinateSystem::Z_UP) {
     BaseModel::mName = "plane";
     BaseModel::setType(ModelTypes::CODE);
-    mApp = app;
+    mRc = &app->getRendererResource();
+    // mApp = app;
 }
 
-Model& Plane::uploadToGPU(Application* app) {
+Model& Plane::uploadToGPU() {
     for (auto& [_mat_id, mesh] : mFlattenMeshes) {
         mesh.mVertexBuffer.setLabel("Uniform buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex)
             .setSize((mesh.mVertexData.size() + 1) * sizeof(VertexAttributes))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mVertexBuffer.queueWrite(0, mesh.mVertexData.data(), mesh.mVertexData.size() * sizeof(VertexAttributes));
 
         mesh.mIndexBuffer.setLabel("index buffer for object info")
             .setUsage(WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Index)
             .setSize((mesh.mIndexData.size()) * sizeof(uint32_t))
             .setMappedAtCraetion()
-            .create(&mApp->getRendererResource());
+            .create(mRc);
         mesh.mIndexBuffer.queueWrite(0, mesh.mIndexData.data(), mesh.mIndexData.size() * sizeof(uint32_t));
     }
 
@@ -673,23 +659,27 @@ Model& Plane::uploadToGPU(Application* app) {
     return *this;
 };
 
-void Plane::drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node) {
-    internalDraw(app, encoder, node);
+void Plane::drawGraph(WGPURenderPassEncoder encoder, Node* node) {
+    internalDraw(encoder, node);
 
     for (auto* child : node->mChildrens) {
-        drawGraph(app, encoder, child);
+        drawGraph(encoder, child);
     }
 }
 
-void Plane::drawHirarchy(Application* app, WGPURenderPassEncoder encoder) { Plane::drawGraph(app, encoder, mRootNode); }
+void Plane::drawHirarchy(WGPURenderPassEncoder encoder) { Plane::drawGraph(encoder, mRootNode); }
 
-Model& Plane::load(std::string name, Application* app, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
-    Drawable::configure(app);
+Model& Plane::load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                   Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                   BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path, WGPUBindGroupLayout layout) {
+    mRc = rc;
+    mDefaultPipeline = defaultPipeline;
+    Drawable::configure(mRc);
 
     mGlobalMeshTransformationBuffer.setLabel("global mesh transformations buffer")
         .setSize(sizeof(glm::mat4))
         .setUsage(WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst)
-        .create(&app->getRendererResource());
+        .create(mRc);
 
     mGlobalMeshTransformationData.push_back(glm::mat4{1.0});
     auto& databuffer = mGlobalMeshTransformationData;
@@ -723,18 +713,21 @@ Model& Plane::load(std::string name, Application* app, const std::filesystem::pa
     return *this;
 }
 
-void Plane::update(Application* app, float dt, float physicSimulating) {
+void Plane::update(float dt, float physicSimulating) {
 #ifdef WIREFRAME_ENABLED
     wireFrame.updateTransformation(mTransform.mTransformMatrix);
 #endif
-    Model::update(app, dt, physicSimulating);
+    Model::update(dt, physicSimulating);
 }
 
 CubeLoader::CubeLoader(Application* app) {
     mModel = new Cube{app};
-    mModel->load("cube", app, "", nullptr);
-    mModel->uploadToGPU(app);
-    mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+    mModel->load("cube", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                 &app->mDefaultTextureBindingGroup, &app->mBindingGroup, "", nullptr);
+    mModel->uploadToGPU();
+    mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(), app->mDefaultDiffuse,
+                              app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                              app->getDefaultTextureBindingData());
 }
 
 Model* CubeLoader::getModel() { return mModel; }
@@ -746,9 +739,12 @@ void CubeLoader::onLoad(Application* app, void* params) {
 
 CylinderLoader::CylinderLoader(Application* app) {
     mModel = new Cylinder{app};
-    mModel->load("cylinder", app, "", nullptr);
-    mModel->uploadToGPU(app);
-    mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+    mModel->load("cylinder", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                 &app->mDefaultTextureBindingGroup, &app->mBindingGroup, "", nullptr);
+    mModel->uploadToGPU();
+    mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(), app->mDefaultDiffuse,
+                              app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                              app->getDefaultTextureBindingData());
 }
 
 Model* CylinderLoader::getModel() { return mModel; }
@@ -760,9 +756,12 @@ void CylinderLoader::onLoad(Application* app, void* params) {
 
 PlaneLoader::PlaneLoader(Application* app) {
     mModel = new Plane{app};
-    mModel->load("plane", app, "", nullptr);
-    mModel->uploadToGPU(app);
-    mModel->createSomeBinding(app, app->getDefaultTextureBindingData());
+    mModel->load("plane", &app->getRendererResource(), app->getPipeline(), app->mTextureRegistery,
+                 &app->mDefaultTextureBindingGroup, &app->mBindingGroup, "", nullptr);
+    mModel->uploadToGPU();
+    mModel->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(), app->mDefaultDiffuse,
+                              app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                              app->getDefaultTextureBindingData());
 }
 
 Model* PlaneLoader::getModel() { return mModel; }

@@ -3,11 +3,13 @@
 #include <webgpu/webgpu.h>
 
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "application.h"
 #include "glm/exponential.hpp"
@@ -96,7 +98,9 @@ Texture::Texture(WGPUDevice wgpuDevice, uint32_t width, uint32_t height, uint8_t
     mDescriptor.label = {mLabel.c_str(), mLabel.size()};
     mDescriptor.nextInChain = nullptr;
     mDescriptor.dimension = static_cast<WGPUTextureDimension>(dimension);
-    mDescriptor.format = textureFormat;
+    mDescriptor.format = textureFormat == WGPUTextureFormat_Undefined
+                             ? (mChannelNum == 4 ? WGPUTextureFormat_RGBA8Unorm : WGPUTextureFormat_R8Unorm)
+                             : textureFormat;
     mDescriptor.mipLevelCount = 1;
     mDescriptor.sampleCount = 1;
     mDescriptor.size = {width, height, extent};
@@ -119,28 +123,25 @@ void Texture::writeBaseTexture(const std::filesystem::path& path, uint32_t exten
 
     mWidth = width;
     mHeight = height;
-    // mChannelNum = channels;
     mChannelNum = channels == 3 ? 4 : channels;
-    size_t image_byte_size = (width * height * 4);
+
+    size_t image_byte_size = (width * height * mChannelNum);
     mBufferData.reserve(extent);
     mBufferData.resize(extent);
 
     mBufferData[0].reserve(image_byte_size);
     mBufferData[0].resize(image_byte_size);
 
-    // mHasAlphaChannel = (channels == 4);
     // Copy pixel data into mBufferData
-    for (size_t i = 0, j = 0; i < (size_t)width * height * channels; i += channels, j += 4) {
-        mBufferData[0][j] = pixel_data[i];          // Red
-        mBufferData[0][j + 1] = pixel_data[i + 1];  // Green
-        mBufferData[0][j + 2] = pixel_data[i + 2];  // Blue
-        mBufferData[0][j + 3] =
-            (channels == 4) ? pixel_data[i + 3] : 255.0;  // Alpha (default to 255 if no alpha channel)
-        if (mBufferData[0][j + 3] < 255.0) {
-            mHasAlphaChannel = true;
-        }
+    if (channels == 3) {
+        expandToRGBA(pixel_data, mBufferData[0], mHeight, mWidth);
+        std::cout << "$$$$$$$$$$$$$$4 Texture at " << path.string() << " Alpha " << mHasAlphaChannel << std::endl;
+    } else {
+        std::memcpy(mBufferData[0].data(), pixel_data, image_byte_size);
     }
-    std::cout << "$$$$$$$$$$$$$$4 Texture at " << path.string() << " Alpha " << mHasAlphaChannel << std::endl;
+    if (mChannelNum == 4) {
+        mHasAlphaChannel = true;
+    }
 
     stbi_image_free(pixel_data);
 }
@@ -168,12 +169,14 @@ Texture::Texture(WGPUDevice wgpuDevice, const std::filesystem::path& path, WGPUT
     mDescriptor.dimension = static_cast<WGPUTextureDimension>(TextureDimension::TEX_2D);
     std::string path_str = path.string();
     mDescriptor.label = WGPUStringView{path_str.c_str(), path_str.size()};
-    mDescriptor.format = textureFormat;
+    mDescriptor.format = textureFormat == WGPUTextureFormat_Undefined
+                             ? (mChannelNum == 4 ? WGPUTextureFormat_RGBA8Unorm : WGPUTextureFormat_R8Unorm)
+                             : textureFormat;
     mDescriptor.mipLevelCount = mipLevels == 0 ? glm::log2((float)width) : mipLevels;
     mDescriptor.sampleCount = 1;
     mDescriptor.size = {(uint32_t)width, (uint32_t)height, extent};
     mDescriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-    if (mDescriptor.mipLevelCount > 1) {
+    if (mDescriptor.mipLevelCount > 1 && channels >= 3) {
         mDescriptor.usage |= WGPUTextureUsage_StorageBinding;
     }
     mDescriptor.viewFormatCount = 0;
@@ -212,7 +215,9 @@ Texture::Texture(WGPUDevice wgpuDevice, std::vector<std::filesystem::path> paths
     mDescriptor.dimension = static_cast<WGPUTextureDimension>(TextureDimension::TEX_2D);
     std::string path_str = paths.front().string();
     mDescriptor.label = WGPUStringView{path_str.c_str(), path_str.size()};
-    mDescriptor.format = textureFormat;
+    mDescriptor.format = textureFormat == WGPUTextureFormat_Undefined
+                             ? (mChannelNum == 4 ? WGPUTextureFormat_RGBA8Unorm : WGPUTextureFormat_R8Unorm)
+                             : textureFormat;
     mDescriptor.mipLevelCount = glm::log2((float)width);
     mDescriptor.sampleCount = 1;
     mDescriptor.size = {(uint32_t)width, (uint32_t)height, extent};
@@ -239,22 +244,16 @@ Texture::Texture(WGPUDevice wgpuDevice, std::vector<std::filesystem::path> paths
             std::cout << "Loaded " << path.string() << " with " << channels << "\n";
         };
 
-        size_t image_byte_size = (width * height * 4);
+        size_t image_byte_size = (width * height * mChannelNum);
 
         mBufferData[k].reserve(image_byte_size);
         mBufferData[k].resize(image_byte_size);
 
-        // mHasAlphaChannel = (channels == 4);
         // Copy pixel data into mBufferData
-        for (size_t i = 0, j = 0; i < (size_t)width * height * channels; i += channels, j += 4) {
-            mBufferData[k][j] = pixel_data[i];          // Red
-            mBufferData[k][j + 1] = pixel_data[i + 1];  // Green
-            mBufferData[k][j + 2] = pixel_data[i + 2];  // Blue
-            mBufferData[k][j + 3] =
-                mHasAlphaChannel ? pixel_data[i + 3] : 255.0;  // Alpha (default to 255 if no alpha channel)
-            if (mBufferData[k][j + 3] < 255.0) {
-                mHasAlphaChannel = true;
-            }
+        if (channels == 3) {
+            expandToRGBA(pixel_data, mBufferData[0], mHeight, mWidth);
+        } else {
+            std::memcpy(mBufferData[0].data(), pixel_data, image_byte_size);
         }
 
         stbi_image_free(pixel_data);
@@ -294,8 +293,6 @@ RendererResource* app_rc = nullptr;
 std::filesystem::path compute_shader_path;
 
 void initializeMipmapCompute(RendererResource* rc, const std::filesystem::path& compute_path) {
-    // ::app = app;
-    // auto& rc = app->getRendererResource();
     app_rc = rc;
     compute_shader_path = compute_path;
 
@@ -414,7 +411,7 @@ void generateMipmapCompute(Texture* texture, size_t mipLevel, uint32_t layerCoun
 
 void generateMipMaps(WGPUTexelCopyBufferLayout& source, WGPUTexelCopyTextureInfo& destination,
                      WGPUTextureDescriptor& descriptor, std::vector<std::vector<uint8_t>>& buffer, uint32_t layer,
-                     WGPUQueue queue) {
+                     WGPUQueue queue, int channels) {
     // generate and upload other levels
     WGPUExtent3D mip_level_size = descriptor.size;
     std::vector<uint8_t> previous_level_pixels = buffer[layer];
@@ -426,17 +423,21 @@ void generateMipMaps(WGPUTexelCopyBufferLayout& source, WGPUTexelCopyTextureInfo
         mip_level_size.height /= 2;
         mip_level_size.width /= 2;
         mip_level_size.depthOrArrayLayers = 1;
-        std::vector<uint8_t> pixels(4 * mip_level_size.width * mip_level_size.height);
+        std::vector<uint8_t> pixels(channels * mip_level_size.width * mip_level_size.height);
 
         for (uint32_t i = 0; i < mip_level_size.width; ++i) {
             for (uint32_t j = 0; j < mip_level_size.height; ++j) {
-                uint8_t* p = &pixels[4 * (j * mip_level_size.width + i)];
+                uint8_t* p = &pixels[channels * (j * mip_level_size.width + i)];
 
                 // Get the corresponding 4 pixels from the previous level
-                uint8_t* p00 = &previous_level_pixels[4 * ((2 * j + 0) * prev_mip_level_size.width + (2 * i + 0))];
-                uint8_t* p01 = &previous_level_pixels[4 * ((2 * j + 0) * prev_mip_level_size.width + (2 * i + 1))];
-                uint8_t* p10 = &previous_level_pixels[4 * ((2 * j + 1) * prev_mip_level_size.width + (2 * i + 0))];
-                uint8_t* p11 = &previous_level_pixels[4 * ((2 * j + 1) * prev_mip_level_size.width + (2 * i + 1))];
+                uint8_t* p00 =
+                    &previous_level_pixels[channels * ((2 * j + 0) * prev_mip_level_size.width + (2 * i + 0))];
+                uint8_t* p01 =
+                    &previous_level_pixels[channels * ((2 * j + 0) * prev_mip_level_size.width + (2 * i + 1))];
+                uint8_t* p10 =
+                    &previous_level_pixels[channels * ((2 * j + 1) * prev_mip_level_size.width + (2 * i + 0))];
+                uint8_t* p11 =
+                    &previous_level_pixels[channels * ((2 * j + 1) * prev_mip_level_size.width + (2 * i + 1))];
                 // Average
                 for (int c = 0; c < 4; ++c) {
                     p[c] = (p00[c] + p01[c] + p10[c] + p11[c] + 2) >> 2;
@@ -445,7 +446,7 @@ void generateMipMaps(WGPUTexelCopyBufferLayout& source, WGPUTexelCopyTextureInfo
         }
 
         destination.mipLevel = level;
-        source.bytesPerRow = 4 * mip_level_size.width;
+        source.bytesPerRow = channels * mip_level_size.width;
         source.rowsPerImage = mip_level_size.height;
         wgpuQueueWriteTexture(queue, &destination, pixels.data(), pixels.size(), &source, &mip_level_size);
         previous_level_pixels = std::move(pixels);
@@ -474,8 +475,11 @@ void Texture::uploadToGPU(WGPUQueue deviceQueue) {
             wgpuQueueWriteTexture(deviceQueue, &destination, mBufferData[layer].data(), mBufferData[layer].size(),
                                   &source, &tmp_size);
 
-            // generateMipMaps(source, destination, mDescriptor, mBufferData, layer, deviceQueue);
-            generateMipmapCompute(this, mDescriptor.mipLevelCount, mDescriptor.size.depthOrArrayLayers);
+            if (mDescriptor.format == WGPUTextureFormat_R8Unorm) {
+                generateMipMaps(source, destination, mDescriptor, mBufferData, layer, deviceQueue, mChannelNum);
+            } else {
+                generateMipmapCompute(this, mDescriptor.mipLevelCount, mDescriptor.size.depthOrArrayLayers);
+            }
         }
     }
 }
@@ -499,24 +503,18 @@ std::filesystem::path Texture::getPath() const { return mPath; }
 
 std::pair<size_t, size_t> Texture::getTextureSize() const { return {mWidth, mHeight}; }
 
-std::vector<uint8_t> Texture::expandToRGBA(uint8_t* data, size_t height, size_t width) {
-    if (!data) {
+void Texture::expandToRGBA(uint8_t* source, std::vector<uint8_t>& out, size_t height, size_t width) {
+    if (!source) {
         std::cout << "expandToRGBA: Data for Texture provided is null\n";
     }
-    size_t image_byte_size = height * width * 4;
-    std::vector<uint8_t> buffer_data;
-    buffer_data.reserve(image_byte_size);
-    buffer_data.resize(image_byte_size);
-    // memset(mBufferData.data() + (width * height * 3), 100, width * height * 1 - 2000000);
+
     for (size_t cnt = 0, dst_cnt = 0; cnt < (size_t)width * height * 3 || dst_cnt < (size_t)width * height * 4;
          cnt += 3, dst_cnt += 4) {
-        buffer_data[dst_cnt] = data[cnt];
-        buffer_data[dst_cnt + 1] = data[cnt + 1];
-        buffer_data[dst_cnt + 2] = data[cnt + 2];
-        buffer_data[dst_cnt + 3] = 1;
+        out[dst_cnt] = source[cnt];
+        out[dst_cnt + 1] = source[cnt + 1];
+        out[dst_cnt + 2] = source[cnt + 2];
+        out[dst_cnt + 3] = 255.0;
     }
-
-    return buffer_data;
 }
 
 TextureLoader::TextureLoader(size_t numThreads) {
@@ -534,9 +532,7 @@ TextureLoader::TextureLoader(size_t numThreads) {
                 }
 
                 request.callback(this, &request);
-                // if (request.baseTexture != nullptr) {
                 addToUploadQueue(std::move(request));
-                // }
             }
         });
     }
@@ -588,7 +584,9 @@ void MaterialRegistery::applyMaterialTo(Application* app, Model* model, std::str
             if (mesh.mName == meshName) {
                 std::cout << "happend!\n";
                 mesh.setMatreial(list()[materialName]);
-                model->createSomeBinding(app, app->getDefaultTextureBindingData());
+                model->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                         app->mDefaultDiffuse, app->mDefaultMetallicRoughness, app->mDefaultNormalMap,
+                                         app->getDefaultTextureBindingData());
             }
         }
     } else {
@@ -604,7 +602,9 @@ void MaterialRegistery::applyWaiters(Application* app, std::string materialName)
             for (auto& [id, mesh] : waiter.model->mFlattenMeshes) {
                 if (mesh.mName == waiter.meshName) {
                     mesh.setMatreial(list()[materialName]);
-                    waiter.model->createSomeBinding(app, app->getDefaultTextureBindingData());
+                    waiter.model->createSomeBinding(&app->mDefaultBoneFinalTransformData, app->mBindGroupLayouts.data(),
+                                                    app->mDefaultDiffuse, app->mDefaultMetallicRoughness,
+                                                    app->mDefaultNormalMap, app->getDefaultTextureBindingData());
                 }
             }
         }

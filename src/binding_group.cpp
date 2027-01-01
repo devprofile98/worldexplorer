@@ -269,7 +269,7 @@ WGPUBindGroupLayout BindingGroup::createLayout(const RendererResource& resource,
     mBindGroupLayoutDesc.entryCount = this->getEntryCount();
     mBindGroupLayoutDesc.entries = this->getEntryData();
 
-    std::cout << "Enteries are " << mBindGroupLayoutDesc.entryCount << " " << mBindGroupLayoutDesc.entries << "\n";
+    // std::cout << "Enteries are " << mBindGroupLayoutDesc.entryCount << " " << mBindGroupLayoutDesc.entries << "\n";
     mBindGroupLayout = wgpuDeviceCreateBindGroupLayout(resource.device, &mBindGroupLayoutDesc);
 
     return mBindGroupLayout;
@@ -288,7 +288,7 @@ void BindingGroup::create(const RendererResource& resource, std::vector<WGPUBind
     mBindGroupDesc.layout = mBindGroupLayout;
     mBindGroupDesc.entryCount = mBindGroupLayoutDesc.entryCount;
     mBindGroupDesc.entries = bindingData.data();
-    std::cout << " bind group infromation " << mBindGroupDesc.entries << " " << mBindGroupLayout << std::endl;
+    // std::cout << " bind group infromation " << mBindGroupDesc.entries << " " << mBindGroupLayout << std::endl;
     mBindGroup = wgpuDeviceCreateBindGroup(resource.device, &mBindGroupDesc);
 };
 

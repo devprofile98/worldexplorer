@@ -10,6 +10,7 @@
 // #include "animation.h"
 #include "glm/fwd.hpp"
 #include "gpu_buffer.h"
+#include "texture.h"
 #define DEVELOPMENT_BUILD 1
 
 #include <array>
@@ -29,11 +30,13 @@
 #include "webgpu/wgpu.h"
 
 // forward declaration
-class Application;
+// class Application;
+class BindingGroup;
 class Texture;
 class BaseModel;
 class Instance;
 class Pipeline;
+// class Registery;
 struct Animation;
 struct ImportNode;
 class PawnBehaviour;
@@ -111,9 +114,9 @@ class Transform {
 class Drawable {
     public:
         Drawable();
-        void configure(Application* app);
-        virtual void draw(Application* app, WGPURenderPassEncoder encoder);
-        virtual void drawHirarchy(Application* app, WGPURenderPassEncoder encoder);
+        void configure(RendererResource*);
+        virtual void draw(WGPURenderPassEncoder encoder);
+        virtual void drawHirarchy(WGPURenderPassEncoder encoder);
 
         Buffer& getUniformBuffer();
 
@@ -175,8 +178,8 @@ class BaseModel : public Drawable, public AABB, public DebugUI {
         std::pair<glm::vec3, glm::vec3> getWorldSpaceAABB();
         std::pair<glm::vec3, glm::vec3> getPhysicsAABB();
         glm::vec3 getWorldSpaceAABBCenter();
-        virtual void getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh);
-        virtual Pipeline* getPipeline(Application* app);
+        virtual void getCustomBindGroup(WGPURenderPassEncoder encoder, Mesh& mesh);
+        // virtual Pipeline* getPipeline();
 
         void addChildren(BaseModel* child);
         glm::mat4 getGlobalTransform();
@@ -221,27 +224,34 @@ class Model : public BaseModel {
     public:
         Model(CoordinateSystem cs = Y_UP);
 
-        void processMesh(Application* app, aiMesh* mesh, const aiScene* scene, unsigned int meshId,
-                         const glm::mat4& globalTransform);
-        void processNode(Application* app, aiNode* node, const aiScene* scene, const glm::mat4& parentTransform);
-        virtual Model& load(std::string name, Application* app, const std::filesystem::path& path,
+        virtual Model& load(std::string name, RendererResource* rc, Pipeline* defaultPipeline,
+                            Registery<std::string, Texture>* textureReg, BindingGroup* defaultTextureBindGroup,
+                            BindingGroup* GeneralInfoBindgroup, const std::filesystem::path& path,
                             WGPUBindGroupLayout layout);
-        virtual Model& uploadToGPU(Application* app);
-        void getCustomBindGroup(Application* app, WGPURenderPassEncoder encoder, Mesh& mesh) override;
-        Pipeline* getPipeline(Application* app) override;
-        void draw(Application* app, WGPURenderPassEncoder encoder) override;
-        void drawHirarchy(Application* app, WGPURenderPassEncoder encoder) override;
-        void drawGraph(Application* app, WGPURenderPassEncoder encoder, Node* node);
-        void internalDraw(Application* app, WGPURenderPassEncoder encoder, Node* node);
+
+        void processMesh(Registery<std::string, Texture>* textureReg, aiMesh* mesh, const aiScene* scene,
+                         unsigned int meshId, const glm::mat4& globalTransform);
+        void processNode(Registery<std::string, Texture>* textureReg, aiNode* node, const aiScene* scene,
+                         const glm::mat4& parentTransform);
+
+        virtual Model& uploadToGPU();
+        void getCustomBindGroup(WGPURenderPassEncoder encoder, Mesh& mesh) override;
+        // Pipeline* getPipeline() override;
+        void draw(WGPURenderPassEncoder encoder) override;
+        void drawHirarchy(WGPURenderPassEncoder encoder) override;
+        void drawGraph(WGPURenderPassEncoder encoder, Node* node);
+        void internalDraw(WGPURenderPassEncoder encoder, Node* node);
+        void createSomeBinding(Buffer* defaultBoneBuffer, WGPUBindGroupLayout* rendererBGLayouts,
+                               Texture* defaultDiffuse, Texture* defaultMetallic, Texture* defaultNormal,
+                               std::vector<WGPUBindGroupEntry> bindingData);
 
         Model& setFoliage();
         Model& useTexture(bool use = true);
 
         void updateSocketTransformation(std::unordered_map<Model*, bool>& calculatedTransforms);
-        virtual void update(Application* app, float dt, float physicSimulating = true);
+        virtual void update(float dt, float physicSimulating = true);
 
         // Getters
-        void createSomeBinding(Application* app, std::vector<WGPUBindGroupEntry> bindingData);
         WGPUBindGroup getObjectInfoBindGroup();
         void updateAnimation(float dt);
 
@@ -261,12 +271,15 @@ class Model : public BaseModel {
         std::vector<glm::vec3> mBonePosition;
         std::vector<glm::mat4> mGlobalMeshTransformationData;
         WGPUBindGroupEntry mSkiningDataEntry;
-        Application* mApp = nullptr;
+        RendererResource* mRc = nullptr;
+        BindingGroup* mRendererDefaultTextureBindGroup;
+        BindingGroup* mRendererGeneralInfoBindGroup;
+        Pipeline* mDefaultPipeline = nullptr;
 
 #ifdef DEVELOPMENT_BUILD
         // Common User-Interface to interact with Object in the Development state
         // This function only gets called in development of the project
-        void userInterface() override;
+        // void userInterface() override;
 #endif  // DEVELOPMENT_BUILD
 
     private:
@@ -275,6 +288,7 @@ class Model : public BaseModel {
         Buffer offset_buffer = {};
         WGPUBindGroup mBindGroup = nullptr;
         WGPUBindGroup mObjectInfoBindGroup = nullptr;
+
         bool mIsLoaded = false;
 };
 
